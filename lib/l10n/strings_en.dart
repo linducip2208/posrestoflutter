@@ -2,7 +2,7 @@
 
 const Map<String, String> stringsEn = {
   // Umum
-  'POS Retail': 'POS Retail',
+  'POS Resto': 'POS Resto',
   'Gagal': 'Failed',
   'Batal': 'Cancel',
   'Tutup': 'Close',

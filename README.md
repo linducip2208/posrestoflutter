@@ -43,7 +43,7 @@ lewat **API v1**.
 
 - Flutter 3.41+ (stable), Dart SDK `^3.11.4`
 - Android SDK (minSdk/target lihat `android/app/build.gradle.kts`)
-- Backend POS Retail berjalan & reachable (prod: `https://posretail.whitelabel.co.id`)
+- Backend POS Resto berjalan & reachable (prod: `https://posresto.whitelabel.co.id`)
 
 ## Setup
 

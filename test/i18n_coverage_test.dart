@@ -411,7 +411,7 @@ void main() {
       'Owner, Admin, Kasir, Gudang',
       'PO Belum Selesai',
       'PO, supplier, tren harga',
-      'POS Retail',
+      'POS Resto',
       'Pajak',
       'Pakai',
       'Pakai Saldo',

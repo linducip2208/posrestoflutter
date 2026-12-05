@@ -32,7 +32,7 @@ class AboutScreen extends StatelessWidget {
                 Image.asset('assets/logo.png', height: 56),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  S.t(context, 'POS Retail'),
+                  S.t(context, 'POS Resto'),
                   style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
                 ),
                 Text(
@@ -144,7 +144,7 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.xl),
           Center(
             child: Text(
-              '© ${DateTime.now().year} POS Retail',
+              '© ${DateTime.now().year} POS Resto',
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
             ),
           ),

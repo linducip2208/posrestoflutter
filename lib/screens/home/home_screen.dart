@@ -15,6 +15,7 @@ import '../../widgets/common/section_header.dart';
 import '../../widgets/common/status_badge.dart';
 import '../../widgets/common/sync_status_card.dart';
 import '../kitchen/kitchen_screen.dart';
+import '../more/stock_alert_screen.dart';
 import '../more/sync_screen.dart';
 import '../orders/order_detail_screen.dart';
 import '../orders/orders_screen.dart';

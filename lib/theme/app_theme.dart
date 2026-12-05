@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Token desain POS Retail — satu sumber kebenaran untuk warna,
+/// Token desain POS Resto — satu sumber kebenaran untuk warna,
 /// radius, dan spasi. Jangan hardcode warna di screen.
 abstract final class AppColors {
   static const primary = Color(0xFF2563EB);
