@@ -9,7 +9,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common/app_snackbar.dart';
 import '../../widgets/common/empty_state.dart';
 
-/// Pengaturan printer thermal Bluetooth: scan, hubungkan, uji cetak.
+/// Pengaturan printer ganda resto:
+/// - Printer Kasir → struk pembayaran
+/// - Printer Dapur → tiket dapur (tanpa harga)
 class PrinterScreen extends StatefulWidget {
   const PrinterScreen({super.key});
 
@@ -24,6 +26,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
   bool _scanning = false;
   bool _testing = false;
   String? _error;
+  String _target = 'cashier';
 
   Future<void> _scan() async {
     setState(() {
@@ -57,42 +60,63 @@ class _PrinterScreenState extends State<PrinterScreen> {
 
   Future<void> _connect(BluetoothDevice device) async {
     setState(() => _scanning = true);
-    final ok = await _printer.connect(device);
+    final ok = await _printer.connect(device, target: _target);
     if (!mounted) return;
     setState(() => _scanning = false);
     showAppSnackbar(
       context,
       ok
-          ? S.tn(context, 'Printer terhubung. Siap mencetak struk.')
+          ? S.tn(
+              context,
+              _target == 'kitchen'
+                  ? 'Printer dapur terhubung.'
+                  : 'Printer kasir terhubung. Siap mencetak struk.',
+            )
           : S.tn(context, 'Gagal terhubung ke printer. Coba printer lain.'),
       type: ok ? SnackType.success : SnackType.error,
     );
+    setState(() {});
   }
 
   Future<void> _testPrint() async {
     setState(() => _testing = true);
-    final outletName = context.read<AuthProvider>().currentOutlet?.name;
     try {
-      await _printer.printReceipt(
-        orderNumber: 'TEST-${DateTime.now().millisecondsSinceEpoch % 10000}',
-        date: DateTime.now(),
-        cashier: context.read<AuthProvider>().user?.name ?? '-',
-        outletName: outletName,
-        items: [
-          {
-            'name': 'Contoh Produk',
-            'qty': 1,
-            'price': 10000.0,
-            'subtotal': 10000.0,
-          },
-        ],
-        subtotal: 10000,
-        discount: 0,
-        tax: 0,
-        total: 10000,
-        paid: 10000,
-        change: 0,
-      );
+      if (_target == 'kitchen') {
+        await _printer.printKitchenTicket(
+          orderNumber:
+              'TEST-${DateTime.now().millisecondsSinceEpoch % 10000}',
+          tableNumber: '12',
+          orderType: 'dine_in',
+          note: 'Level 3, es sedikit',
+          items: const [
+            {'name': 'Ayam Geprek', 'qty': 2, 'note': 'tanpa bawang'},
+            {'name': 'Es Teh', 'qty': 2, 'note': ''},
+          ],
+        );
+      } else {
+        final outletName = context.read<AuthProvider>().currentOutlet?.name;
+        await _printer.printReceipt(
+          orderNumber:
+              'TEST-${DateTime.now().millisecondsSinceEpoch % 10000}',
+          date: DateTime.now(),
+          cashier: context.read<AuthProvider>().user?.name ?? '-',
+          outletName: outletName,
+          items: [
+            {
+              'name': 'Nasi Goreng',
+              'qty': 1,
+              'price': 25000.0,
+              'subtotal': 25000.0,
+            },
+          ],
+          subtotal: 25000,
+          discount: 0,
+          tax: 0,
+          total: 25000,
+          paid: 25000,
+          change: 0,
+        );
+      }
       if (!mounted) return;
       showAppSnackbar(
         context,
@@ -112,7 +136,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
   }
 
   Future<void> _disconnect() async {
-    await _printer.disconnect();
+    await _printer.disconnect(target: _target);
     if (!mounted) return;
     showAppSnackbar(
       context,
@@ -125,13 +149,57 @@ class _PrinterScreenState extends State<PrinterScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final connected = _printer.isConnected;
+    final connected = _target == 'kitchen'
+        ? _printer.isKitchenConnected
+        : _printer.isConnected;
+    final connectedLabel = _target == 'kitchen'
+        ? _printer.kitchenName
+        : _printer.connectedName;
+    final cashierOk = _printer.isConnected;
+    final kitchenOk = _printer.isKitchenConnected;
 
     return Scaffold(
       appBar: AppBar(title: Text(S.t(context, 'Printer'))),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: 'cashier',
+                icon: Icon(Icons.receipt_long_outlined, size: 16),
+                label: Text('Kasir', style: TextStyle(fontSize: 12)),
+              ),
+              ButtonSegment(
+                value: 'kitchen',
+                icon: Icon(Icons.soup_kitchen_outlined, size: 16),
+                label: Text('Dapur', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+            selected: {_target},
+            onSelectionChanged: (s) => setState(() => _target = s.first),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _statusChip(
+                  'Kasir',
+                  cashierOk,
+                  Icons.receipt_long_outlined,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _statusChip(
+                  'Dapur',
+                  kitchenOk,
+                  Icons.soup_kitchen_outlined,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -161,18 +229,21 @@ class _PrinterScreenState extends State<PrinterScreen> {
                       children: [
                         Text(
                           connected
-                              ? S.t(context, 'Printer terhubung')
-                              : S.t(context, 'Belum ada printer'),
+                              ? (_target == 'kitchen'
+                                    ? 'Printer dapur terhubung'
+                                    : 'Printer kasir terhubung')
+                              : (_target == 'kitchen'
+                                    ? 'Printer dapur belum ada'
+                                    : 'Printer kasir belum ada'),
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
-                          S.t(
-                            context,
-                            'Gunakan printer thermal Bluetooth 58/80mm.',
-                          ),
+                          connected
+                              ? connectedLabel
+                              : 'Thermal Bluetooth 58/80mm.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 11.5,
                           ),
@@ -207,11 +278,18 @@ class _PrinterScreenState extends State<PrinterScreen> {
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               onPressed: _testing ? null : _testPrint,
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              icon: Icon(
+                _target == 'kitchen'
+                    ? Icons.soup_kitchen_outlined
+                    : Icons.receipt_long_outlined,
+                size: 18,
+              ),
               label: Text(
                 _testing
                     ? S.t(context, 'Mencetak...')
-                    : S.t(context, 'Uji Cetak Struk'),
+                    : (_target == 'kitchen'
+                          ? 'Uji Cetak Tiket Dapur'
+                          : S.t(context, 'Uji Cetak Struk')),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -278,5 +356,25 @@ class _PrinterScreenState extends State<PrinterScreen> {
       ),
     );
   }
-}
 
+  Widget _statusChip(String label, bool ok, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: ok ? AppColors.successSoft : Colors.grey.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 14, color: ok ? const Color(0xFF047857) : Colors.grey),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ${ok ? 'OK' : '-'}',
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}

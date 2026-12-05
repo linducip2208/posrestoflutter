@@ -15,10 +15,12 @@ import '../inventory/opname_list_screen.dart';
 import '../inventory/raw_material_screen.dart';
 import '../inventory/stock_movement_screen.dart';
 import '../inventory/transfer_list_screen.dart';
+import '../kitchen/kitchen_screen.dart';
 import '../loyalty/customer_group_screen.dart';
 import '../loyalty/discount_list_screen.dart';
 import '../loyalty/reward_list_screen.dart';
 import '../outlet/outlet_selection_screen.dart';
+import '../products/product_list_screen.dart';
 import '../purchases/purchase_order_list_screen.dart';
 import '../reports/inventory_report_screen.dart';
 import '../reports/purchase_report_screen.dart';
@@ -30,6 +32,7 @@ import '../settings/settings_screen.dart';
 import '../suppliers/supplier_list_screen.dart';
 import '../system/attendance_screen.dart';
 import '../system/user_list_screen.dart';
+import '../tables/table_selection_screen.dart';
 import 'about_screen.dart';
 import 'printer_screen.dart';
 import 'profile_screen.dart';
@@ -316,6 +319,43 @@ class _MoreScreenState extends State<MoreScreen> {
   List<_MenuSection> _buildSections(BuildContext context) {
     return [
       _MenuSection(
+        title: 'Resto',
+        items: [
+          _MenuEntry(
+            icon: Icons.table_restaurant_outlined,
+            color: AppColors.primary,
+            label: 'Meja',
+            subtitle: 'Denah & status meja dine-in',
+            onTap: () => _open(const TableSelectionScreen()),
+            roles: restoServiceRoles,
+          ),
+          _MenuEntry(
+            icon: Icons.soup_kitchen_outlined,
+            color: AppColors.warning,
+            label: 'Dapur (KDS)',
+            subtitle: 'Antrean masak & status sajian',
+            onTap: () => _open(const KitchenScreen()),
+            roles: kitchenRoles,
+          ),
+          _MenuEntry(
+            icon: Icons.restaurant_menu_outlined,
+            color: AppColors.success,
+            label: 'Menu',
+            subtitle: 'Katalog makanan & minuman',
+            onTap: () => _open(const ProductListScreen()),
+            roles: restoServiceRoles,
+          ),
+          _MenuEntry(
+            icon: Icons.pause_circle_outline,
+            color: AppColors.textSecondary,
+            label: S.t(context, 'Tahan Transaksi'),
+            subtitle: 'Open bill per meja sementara',
+            onTap: () => _open(const HeldOrderScreen()),
+            roles: salesRoles,
+          ),
+        ],
+      ),
+      _MenuSection(
         title: S.t(context, 'Operasional'),
         items: [
           _MenuEntry(
@@ -356,9 +396,9 @@ class _MoreScreenState extends State<MoreScreen> {
             icon: Icons.assignment_return_outlined,
             color: AppColors.warning,
             label: S.t(context, 'Retur Penjualan'),
-            subtitle: S.t(context, 'Pengembalian barang & approval'),
+            subtitle: S.t(context, 'Pengembalian & approval (manajer)'),
             onTap: () => _open(const ReturnListScreen()),
-            roles: salesRoles,
+            roles: reportRoles,
           ),
           _MenuEntry(
             icon: Icons.pause_circle_outline,
@@ -372,9 +412,9 @@ class _MoreScreenState extends State<MoreScreen> {
             icon: Icons.payments_outlined,
             color: AppColors.success,
             label: S.t(context, 'Cicilan & Uang Muka'),
-            subtitle: S.t(context, 'Jadwal bayar & sisa pembayaran'),
+            subtitle: 'Legacy retail — disarankan nonaktif untuk resto',
             onTap: () => _open(const InstallmentScreen()),
-            roles: salesRoles,
+            roles: reportRoles,
           ),
         ],
       ),

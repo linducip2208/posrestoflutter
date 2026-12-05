@@ -60,6 +60,13 @@ class AppUser {
         return 'Manajer';
       case 'gudang':
         return 'Gudang';
+      case 'waiter':
+      case 'pelayan':
+        return 'Pelayan';
+      case 'dapur':
+      case 'kitchen':
+      case 'koki':
+        return 'Dapur';
       case 'kasir':
       default:
         return 'Kasir';
@@ -103,7 +110,18 @@ const Map<String, List<String>> roleAccessMatrix = {
 };
 
 /// Daftar peran yang dikenal, untuk dropdown bila GET /roles gagal.
-const List<String> knownRoles = ['owner', 'admin', 'manager', 'kasir', 'gudang'];
+/// Termasuk peran resto: waiter/pelayan + dapur/kitchen.
+const List<String> knownRoles = [
+  'owner',
+  'admin',
+  'manager',
+  'kasir',
+  'gudang',
+  'waiter',
+  'pelayan',
+  'dapur',
+  'kitchen',
+];
 
 class Attendance {
   final int id;

@@ -8,8 +8,14 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// Printer ganda resto:
+/// - Kasir → struk pembayaran (harga, total, kembalian)
+/// - Dapur/Bar → tiket dapur (tanpa harga, meja + catatan)
+/// Koneksi disimpan terpisah; tiket dapur memakai printer dapur bila ada,
+/// fallback ke printer kasir agar tetap jalan dengan 1 printer.
 class PrinterService {
   static final PrinterService _instance = PrinterService._internal();
   factory PrinterService() => _instance;
@@ -17,6 +23,13 @@ class PrinterService {
 
   BluetoothDevice? _connectedDevice;
   BluetoothCharacteristic? _printCharacteristic;
+
+  /// Printer dapur terpisah (opsional).
+  BluetoothDevice? _kitchenDevice;
+  BluetoothCharacteristic? _kitchenCharacteristic;
+
+  static const String _kCashierKey = 'printer_cashier_id';
+  static const String _kKitchenKey = 'printer_kitchen_id';
 
   List<BluetoothDevice> discoveredDevices = [];
 
@@ -37,7 +50,7 @@ class PrinterService {
     return discoveredDevices;
   }
 
-  Future<bool> connect(BluetoothDevice device) async {
+  Future<bool> connectCashier(BluetoothDevice device) async {
     try {
       await device.connect(license: License.nonprofit, autoConnect: false);
       final services = await device.discoverServices();
@@ -48,6 +61,8 @@ class PrinterService {
               characteristic.properties.writeWithoutResponse) {
             _printCharacteristic = characteristic;
             _connectedDevice = device;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_kCashierKey, device.remoteId.toString());
             return true;
           }
         }
@@ -58,15 +73,73 @@ class PrinterService {
     }
   }
 
-  Future<void> disconnect() async {
+  Future<bool> connectKitchen(BluetoothDevice device) async {
+    try {
+      await device.connect(license: License.nonprofit, autoConnect: false);
+      final services = await device.discoverServices();
+
+      for (final service in services) {
+        for (final characteristic in service.characteristics) {
+          if (characteristic.properties.write ||
+              characteristic.properties.writeWithoutResponse) {
+            _kitchenCharacteristic = characteristic;
+            _kitchenDevice = device;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_kKitchenKey, device.remoteId.toString());
+            return true;
+          }
+        }
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<void> disconnectCashier() async {
     if (_connectedDevice != null) {
       await _connectedDevice!.disconnect();
       _connectedDevice = null;
       _printCharacteristic = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kCashierKey);
+    }
+  }
+
+  Future<void> disconnectKitchen() async {
+    if (_kitchenDevice != null) {
+      await _kitchenDevice!.disconnect();
+      _kitchenDevice = null;
+      _kitchenCharacteristic = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kKitchenKey);
     }
   }
 
   bool get isConnected => _connectedDevice?.isConnected ?? false;
+  bool get isKitchenConnected => _kitchenDevice?.isConnected ?? false;
+  String get connectedName {
+    final d = _connectedDevice;
+    if (d == null) return '';
+    return d.platformName.isNotEmpty ? d.platformName : d.remoteId.toString();
+  }
+
+  String get kitchenName {
+    final d = _kitchenDevice;
+    if (d == null) return '';
+    return d.platformName.isNotEmpty ? d.platformName : d.remoteId.toString();
+  }
+
+  /// Membedakan target: 'cashier' untuk struk, 'kitchen' untuk tiket dapur.
+  Future<bool> connect(BluetoothDevice device, {String target = 'cashier'}) {
+    return target == 'kitchen'
+        ? connectKitchen(device)
+        : connectCashier(device);
+  }
+
+  Future<void> disconnect({String target = 'cashier'}) {
+    return target == 'kitchen' ? disconnectKitchen() : disconnectCashier();
+  }
 
   Future<img.Image?> _loadLogo() async {
     try {
@@ -281,6 +354,7 @@ class PrinterService {
 
   /// Tiket dapur/bar: hanya nama item + qty + catatan, huruf besar.
   /// Dipisah dari struk kasir agar staf dapur tidak perlu melihat harga.
+  /// Memakai printer dapur bila terhubung, fallback ke printer kasir.
   Future<void> printKitchenTicket({
     required String orderNumber,
     String? tableNumber,
@@ -288,7 +362,8 @@ class PrinterService {
     String? note,
     required List<Map<String, dynamic>> items,
   }) async {
-    if (_printCharacteristic == null) return;
+    final target = _kitchenCharacteristic ?? _printCharacteristic;
+    if (target == null) return;
     final profile = await CapabilityProfile.load();
     final generator = Generator(PaperSize.mm80, profile);
     List<int> bytes = [];
@@ -331,7 +406,7 @@ class PrinterService {
     bytes += generator.hr();
     bytes += generator.feed(3);
     bytes += generator.cut();
-    await _printCharacteristic!.write(bytes, withoutResponse: true);
+    await target.write(bytes, withoutResponse: true);
   }
 
   String _formatCurrency(double amount) {

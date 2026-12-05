@@ -706,11 +706,24 @@ class _PosScreenState extends State<PosScreen> {
           if (_printer.isConnected)
             ListTile(
               leading: const Icon(Icons.bluetooth),
-              title: Text(S.t(sheetContext, 'Print Bluetooth')),
+              title: Text(S.t(sheetContext, 'Print Struk Kasir')),
               subtitle: Text(
-                S.t(sheetContext, 'Cetak ke printer thermal Bluetooth'),
+                _printer.connectedName.isNotEmpty
+                    ? _printer.connectedName
+                    : S.t(sheetContext, 'Cetak ke printer thermal Bluetooth'),
               ),
               onTap: () => Navigator.pop(sheetContext, 'bluetooth'),
+            ),
+          if (_printer.isKitchenConnected || _printer.isConnected)
+            ListTile(
+              leading: const Icon(Icons.soup_kitchen_outlined),
+              title: const Text('Cetak Tiket Dapur'),
+              subtitle: Text(
+                _printer.isKitchenConnected
+                    ? _printer.kitchenName
+                    : 'Pakai printer kasir (fallback)',
+              ),
+              onTap: () => Navigator.pop(sheetContext, 'kitchen'),
             ),
           ListTile(
             leading: const Icon(Icons.picture_as_pdf_outlined),
@@ -781,6 +794,34 @@ class _PosScreenState extends State<PosScreen> {
       }
     } else if (result == 'pdf') {
       await _printer.shareReceiptPdf(pdfBytes, orderNumber: order.orderNumber);
+    } else if (result == 'kitchen') {
+      final kitchenItems = items
+          .map(
+            (e) => {
+              'name': e['name'],
+              'qty': e['qty'],
+              'note':
+                  (order.items ?? [])
+                      .where(
+                        (oi) =>
+                            oi.productName == e['name'] &&
+                            (oi.note?.isNotEmpty == true),
+                      )
+                      .map((oi) => oi.note!)
+                      .join('; '),
+            },
+          )
+          .toList();
+      await _printer.printKitchenTicket(
+        orderNumber: order.orderNumber,
+        tableNumber: order.tableNumber,
+        orderType: order.orderType,
+        note: order.note,
+        items: kitchenItems,
+      );
+      if (mounted) {
+        _showSnack('Tiket dapur dikirim ke printer.', SnackType.info);
+      }
     }
   }
 

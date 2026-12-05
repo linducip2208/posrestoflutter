@@ -34,6 +34,15 @@ void main() {
       expect(menuVisibleForRole('admin', userAdminRoles), isTrue);
       expect(menuVisibleForRole('owner', userAdminRoles), isTrue);
     });
+
+    test('resto: waiter lihat layanan, tidak lihat gudang/laporan', () {
+      expect(menuVisibleForRole('waiter', restoServiceRoles), isTrue);
+      expect(menuVisibleForRole('pelayan', salesRoles), isTrue);
+      expect(menuVisibleForRole('waiter', stockRoles), isFalse);
+      expect(menuVisibleForRole('waiter', reportRoles), isFalse);
+      expect(menuVisibleForRole('dapur', kitchenRoles), isTrue);
+      expect(menuVisibleForRole('waiter', kitchenRoles), isFalse);
+    });
   });
 }
 

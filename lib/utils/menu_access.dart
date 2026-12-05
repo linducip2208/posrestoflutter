@@ -19,7 +19,36 @@ bool menuVisibleForRole(String? role, List<String>? allowed) {
 }
 
 /// Peran yang boleh melihat menu operasional kasir/penjualan.
-const List<String> salesRoles = ['owner', 'admin', 'manager', 'kasir'];
+const List<String> salesRoles = [
+  'owner',
+  'admin',
+  'manager',
+  'kasir',
+  'waiter',
+  'pelayan',
+];
+
+/// Peran layanan resto (kasir + pelayan + dapur): meja, KDS, tahan bill.
+const List<String> restoServiceRoles = [
+  'owner',
+  'admin',
+  'manager',
+  'kasir',
+  'waiter',
+  'pelayan',
+  'dapur',
+  'kitchen',
+];
+
+/// Peran dapur: KDS + tiket dapur.
+const List<String> kitchenRoles = [
+  'owner',
+  'admin',
+  'manager',
+  'dapur',
+  'kitchen',
+  'kasir',
+];
 
 /// Peran yang boleh melihat menu pembelian/inventori (gudang).
 const List<String> stockRoles = ['owner', 'admin', 'manager', 'gudang'];
