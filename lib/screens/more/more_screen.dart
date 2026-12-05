@@ -598,3 +598,4 @@ class _MenuEntry {
     this.roles,
   });
 }
+

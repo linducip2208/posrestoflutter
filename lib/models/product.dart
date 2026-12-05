@@ -45,6 +45,13 @@ class Product {
   final String? unitName;
   final List<ProductVariant> variants;
 
+  /// Field resto (opsional, backward-compat dengan backend retail).
+  /// Bila backend resto mengirim `is_available=false` / `available=false`,
+  /// menu dianggap habis walau `current_stock` > 0.
+  final bool isAvailable;
+  final String? station;
+  final int preparationMinutes;
+
   Product({
     required this.id,
     required this.name,
@@ -58,6 +65,9 @@ class Product {
     this.categoryName,
     this.unitName,
     this.variants = const [],
+    this.isAvailable = true,
+    this.station,
+    this.preparationMinutes = 0,
   });
 
   /// Produk dianggap bervarian bila server mengirim daftar varian.
@@ -70,6 +80,9 @@ class Product {
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final rawVariants = json['variants'];
+    final availRaw = json.containsKey('is_available')
+        ? json['is_available']
+        : json['available'];
     return Product(
       id: safeInt(json['id']),
       name: safeString(json['name']),
@@ -83,7 +96,7 @@ class Product {
           ? safeDouble(json['wholesale_price'])
           : null,
       currentStock: safeInt(json['current_stock']),
-      image: json['image']?.toString(),
+      image: json['image']?.toString() ?? json['image_url']?.toString(),
       categoryName: json['category'] is Map
           ? safeString(json['category']['name'], '')
           : json['category_name']?.toString(),
@@ -96,6 +109,26 @@ class Product {
                 .map(ProductVariant.fromJson)
                 .toList()
           : const [],
+      isAvailable: availRaw == null
+          ? true
+          : (availRaw is bool
+                ? availRaw
+                : (availRaw is num
+                      ? availRaw != 0
+                      : availRaw.toString() != '0' &&
+                            availRaw.toString().toLowerCase() != 'false')),
+      station: json['station']?.toString() ?? json['kitchen_station']?.toString(),
+      preparationMinutes: safeInt(
+        json['preparation_minutes'] ?? json['prep_time'],
+      ),
     );
   }
+
+  /// Untuk resto: menu bisa dijual bila tersedia dan (bila backend masih
+  /// pakai stok) stok > 0. Produk varian mengikuti stok varian.
+  bool get sellableNow {
+    if (!isAvailable) return false;
+    return sellableStock > 0;
+  }
 }
+

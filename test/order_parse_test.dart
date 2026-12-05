@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pos_retail/models/order.dart';
+import 'package:pos_resto/models/order.dart';
 
 void main() {
   group('Order parsing lanjutan', () {
@@ -87,3 +87,4 @@ void main() {
     });
   });
 }
+

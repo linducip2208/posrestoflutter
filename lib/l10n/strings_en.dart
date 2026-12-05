@@ -856,3 +856,4 @@ const Map<String, String> stringsEn = {
   'Transaksi dilanjutkan ({count} item). Buka kembali di kasir.':
       'Transaction resumed ({count} items). Reopen it at the register.',
 };
+

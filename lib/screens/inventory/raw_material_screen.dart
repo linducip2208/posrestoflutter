@@ -1173,3 +1173,4 @@ class _RecipeFormDialogState extends State<_RecipeFormDialog> {
   static String _fmtNum(double v) =>
       v == v.toInt() ? v.toInt().toString() : v.toString();
 }
+

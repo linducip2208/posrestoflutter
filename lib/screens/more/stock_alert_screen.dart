@@ -293,3 +293,4 @@ class _StockAlertScreenState extends State<StockAlertScreen> {
     );
   }
 }
+

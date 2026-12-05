@@ -591,3 +591,4 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
     );
   }
 }
+

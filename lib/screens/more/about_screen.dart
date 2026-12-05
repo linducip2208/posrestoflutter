@@ -180,3 +180,4 @@ class AboutScreen extends StatelessWidget {
     );
   }
 }
+

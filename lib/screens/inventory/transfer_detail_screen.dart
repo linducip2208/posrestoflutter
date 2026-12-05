@@ -383,3 +383,4 @@ class _TransferDetailScreenState extends State<TransferDetailScreen> {
     );
   }
 }
+

@@ -305,3 +305,4 @@ BadgeTone toneForInstallmentStatus(String status) {
       return BadgeTone.warning;
   }
 }
+

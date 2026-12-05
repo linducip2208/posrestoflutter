@@ -39,3 +39,4 @@ Future<bool> confirmDialog(
   );
   return result ?? false;
 }
+

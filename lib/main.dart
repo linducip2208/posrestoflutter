@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/order_provider.dart';
 import 'providers/product_provider.dart';
+import 'providers/table_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/outlet/outlet_selection_screen.dart';
 import 'services/api_service.dart';
@@ -47,10 +48,11 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => ProductProvider()),
+        ChangeNotifierProvider(create: (_) => TableProvider()),
       ],
       child: Consumer<LangProvider>(
         builder: (context, lang, _) => MaterialApp(
-          title: 'POS Retail',
+          title: 'POS Resto',
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
@@ -121,7 +123,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               const Text(
-                'POSRetail',
+                'POSResto',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
@@ -153,3 +155,4 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 }
+

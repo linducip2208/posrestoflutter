@@ -6,10 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:pos_retail/l10n/lang_provider.dart';
-import 'package:pos_retail/services/api_service.dart';
-import 'package:pos_retail/utils/formatters.dart';
-import 'package:pos_retail/widgets/payment_dialog.dart';
+import 'package:pos_resto/l10n/lang_provider.dart';
+import 'package:pos_resto/services/api_service.dart';
+import 'package:pos_resto/utils/formatters.dart';
+import 'package:pos_resto/widgets/payment_dialog.dart';
 
 Widget _wrap(Widget child) {
   return MultiProvider(
@@ -189,3 +189,4 @@ void main() {
     expect(_submitButton(tester).onPressed, isNull);
   });
 }
+

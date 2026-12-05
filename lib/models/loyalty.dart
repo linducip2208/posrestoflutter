@@ -217,3 +217,4 @@ BadgeTone toneForDiscountActive(bool active) =>
 
 BadgeTone toneForRewardActive(bool active) =>
     active ? BadgeTone.success : BadgeTone.neutral;
+

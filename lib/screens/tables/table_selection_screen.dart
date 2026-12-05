@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/resto.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/table_provider.dart';
+import '../../theme/app_theme.dart';
+
+/// Denah meja sederhana: pilih meja untuk order dine-in aktif.
+/// Bila backend belum punya `/tables`, sediakan input nomor manual.
+class TableSelectionScreen extends StatefulWidget {
+  const TableSelectionScreen({super.key});
+
+  @override
+  State<TableSelectionScreen> createState() => _TableSelectionScreenState();
+}
+
+class _TableSelectionScreenState extends State<TableSelectionScreen> {
+  final _manualCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final outletId = context.read<AuthProvider>().currentOutletId;
+      context.read<TableProvider>().fetchTables(outletId: outletId);
+    });
+  }
+
+  @override
+  void dispose() {
+    _manualCtrl.dispose();
+    super.dispose();
+  }
+
+  Color _statusColor(TableStatus s) {
+    switch (s) {
+      case TableStatus.available:
+        return AppColors.success;
+      case TableStatus.occupied:
+        return AppColors.error;
+      case TableStatus.reserved:
+        return AppColors.warning;
+      case TableStatus.dirty:
+        return Colors.grey;
+    }
+  }
+
+  IconData _statusIcon(TableStatus s) {
+    switch (s) {
+      case TableStatus.available:
+        return Icons.table_restaurant_outlined;
+      case TableStatus.occupied:
+        return Icons.people;
+      case TableStatus.reserved:
+        return Icons.event_seat_outlined;
+      case TableStatus.dirty:
+        return Icons.cleaning_services_outlined;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tables = context.watch<TableProvider>();
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pilih Meja')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _manualCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      hintText: 'Nomor meja manual (mis. 12)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  onPressed: () {
+                    final v = _manualCtrl.text.trim();
+                    if (v.isEmpty) return;
+                    cart.setTable(
+                      RestoTable(id: 0, number: v, status: TableStatus.occupied),
+                    );
+                    cart.setOrderType(RestoOrderType.dineIn);
+                    Navigator.pop(context);
+                  },
+                  child: const Text('Pakai'),
+                ),
+              ],
+            ),
+          ),
+          if (cart.table != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Chip(
+                avatar: const Icon(Icons.table_restaurant, size: 16),
+                label: Text('Aktif: ${cart.table!.displayName}'),
+                deleteIcon: const Icon(Icons.close, size: 16),
+                onDeleted: () {
+                  cart.setTable(null);
+                  setState(() {});
+                },
+              ),
+            ),
+          Expanded(
+            child: tables.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : tables.tables.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(AppSpacing.xl),
+                      child: Text(
+                        'Belum ada data meja dari server.\nGunakan nomor manual di atas.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => tables.fetchTables(
+                      outletId: context.read<AuthProvider>().currentOutletId,
+                    ),
+                    child: GridView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 160,
+                            mainAxisExtent: 120,
+                            crossAxisSpacing: AppSpacing.sm,
+                            mainAxisSpacing: AppSpacing.sm,
+                          ),
+                      itemCount: tables.tables.length,
+                      itemBuilder: (_, i) {
+                        final t = tables.tables[i];
+                        final color = _statusColor(t.status);
+                        final selected = cart.table?.id == t.id && t.id != 0;
+                        return Card(
+                          color: selected
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.primaryContainer
+                              : null,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            onTap: () {
+                              cart.setTable(t);
+                              cart.setOrderType(RestoOrderType.dineIn);
+                              Navigator.pop(context);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    _statusIcon(t.status),
+                                    color: color,
+                                    size: 26,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    t.displayName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${t.status.label} · ${t.capacity} pax',
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:pos_retail/providers/report_provider.dart';
-import 'package:pos_retail/services/api_service.dart';
+import 'package:pos_resto/providers/report_provider.dart';
+import 'package:pos_resto/services/api_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -212,3 +212,4 @@ void main() {
     },
   );
 }
+

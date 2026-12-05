@@ -107,3 +107,4 @@ String? _optString(dynamic v) {
   final s = v.toString().trim();
   return s.isEmpty ? null : s;
 }
+

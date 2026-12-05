@@ -1,21 +1,29 @@
-# POS Retail — Aplikasi Kasir (Flutter)
+# POS Resto — Aplikasi Kasir Resto (Flutter)
 
-Aplikasi kasir Android untuk **POS Retail**: transaksi cepat, scan barcode,
-mode offline dengan antrian sinkronisasi, cetak struk Bluetooth/PDF, dan
-laporan per periode. Terhubung ke backend Laravel lewat **API v1**.
+Aplikasi kasir Android untuk **POS Resto**: meja, tipe order
+(dine-in/takeaway/delivery/online), catatan dapur, tiket dapur,
+transaksi, cetak struk Bluetooth/PDF, dan
+mode offline dengan antrian sinkronisasi. Terhubung ke backend Laravel
+lewat **API v1**.
 
-> Backend: `https://github.com/linducip2208/posretail` (`/api/v1`)
+> Backend: `https://github.com/linducip2208/posrestoflutter` (`/api/v1`)
 
 ## Fitur
 
 - Login kasir (Sanctum token, secure storage) + auto-login + logout
 - Seleksi outlet (otomatis bila 1 outlet) — semua transaksi memakai outlet aktif
-- POS: pencarian produk, scan barcode kamera (debounce), keranjang, diskon/item
-- Checkout: tunai/split payment, cicilan/kasbon, customer, kembalian otomatis
+- Resto: pilih meja (server `/tables` + fallback nomor manual), tipe order,
+  catatan dapur per order/item, validasi meja wajib untuk Dine In
+- Dapur (KDS): daftar order aktif + status (`new/cooking/ready/served`)
+- POS: pencarian menu, scan barcode kamera (debounce, opsional), keranjang,
+  diskon/item, modifier (+Keju/dll, dihitung ke unit price)
+- Checkout: tunai/split payment, cicilan/kasbon (legacy, disarankan nonaktif
+  untuk resto), customer, kembalian otomatis
 - Anti double-tap: tombol bayar terkunci saat proses + `client_uuid` idempoten
 - Offline-first: order antre di SQLite (`pos_offline.db`), terkirim via
   `POST /orders/sync-batch` saat online; badge "menunggu kirim" + retry
-- Struk: PDF (58/80mm), share, print Bluetooth thermal
+- Struk: PDF (58/80mm), share, print Bluetooth thermal + **tiket dapur**
+  (`printKitchenTicket`: tanpa harga, font besar, meja + catatan)
 - Laporan: penjualan / pembelian / inventori per periode (API nyata)
 - Customer: cari, tambah, pilih + poin/loyalty
 - Pembelian: supplier (CRUD) + purchase order (buat, ship/receive/cancel)

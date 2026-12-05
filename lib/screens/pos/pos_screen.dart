@@ -12,6 +12,7 @@ import '../../models/category.dart';
 import '../../models/customer.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
+import '../../models/resto.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
@@ -27,8 +28,10 @@ import '../../widgets/common/error_state.dart';
 import '../../widgets/common/loading_skeleton.dart';
 import '../../widgets/payment_dialog.dart';
 import '../../widgets/product_card.dart';
+import '../kitchen/kitchen_screen.dart';
 import '../orders/orders_screen.dart';
 import '../outlet/outlet_selection_screen.dart';
+import '../tables/table_selection_screen.dart';
 
 /// Layar kasir (POS) — diprioritaskan untuk kecepatan operasional:
 /// - satu tangan: checkout bar selalu terjangkau di bawah
@@ -300,9 +303,11 @@ class _PosScreenState extends State<PosScreen> {
       _pickVariant(product, scannedBarcode: scannedBarcode);
       return;
     }
-    if (product.currentStock <= 0) {
+    if (!product.sellableNow) {
       _showSnack(
-        'Stok "${product.name}" habis di outlet ini.',
+        product.isAvailable
+            ? 'Stok "${product.name}" habis di outlet ini.'
+            : '"${product.name}" tidak tersedia saat ini.',
         SnackType.warning,
       );
       return;
@@ -464,6 +469,14 @@ class _PosScreenState extends State<PosScreen> {
     if (_isProcessing) return;
     final cart = context.read<CartProvider>();
     if (cart.items.isEmpty) return;
+
+    if (cart.orderType == RestoOrderType.dineIn && cart.table == null) {
+      _showSnack('Pilih meja dulu untuk Dine In.', SnackType.warning);
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const TableSelectionScreen()),
+      );
+      return;
+    }
 
     if (_isInstallment && _selectedCustomer == null) {
       _showSnack(
@@ -643,6 +656,22 @@ class _PosScreenState extends State<PosScreen> {
                   '${order.orderNumber}${order.queueNumber != null ? ' · ${S.t(sheetContext, 'Antrian')} ${order.queueNumber}' : ''}',
                   style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
+                if (order.tableNumber != null ||
+                    order.orderType != 'dine_in' ||
+                    (order.note?.isNotEmpty == true))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      [
+                        if (order.tableNumber != null)
+                          'Meja ${order.tableNumber}',
+                        order.orderType,
+                        if (order.note?.isNotEmpty == true) order.note!,
+                      ].join(' · '),
+                      style: Theme.of(sheetContext).textTheme.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 if (remaining > 0) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Container(
@@ -1001,8 +1030,16 @@ class _PosScreenState extends State<PosScreen> {
                   icon: const Icon(Icons.print_outlined),
                   onPressed: _connectPrinter,
                 ),
+                IconButton(
+                  tooltip: 'Dapur (KDS)',
+                  icon: const Icon(Icons.soup_kitchen_outlined),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const KitchenScreen()),
+                  ),
+                ),
               ],
             ),
+            _buildRestoBar(context),
             Row(
               children: [
                 IconButton(
@@ -1139,6 +1176,101 @@ class _PosScreenState extends State<PosScreen> {
         ),
       ),
     );
+  }
+
+  /// Bar khas resto: tipe order + meja + catatan dapur.
+  Widget _buildRestoBar(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Row(
+        children: [
+          DropdownButton<RestoOrderType>(
+            value: cart.orderType,
+            isDense: true,
+            style: const TextStyle(fontSize: 12, color: Colors.black87),
+            underline: const SizedBox.shrink(),
+            items: RestoOrderType.values
+                .map(
+                  (t) => DropdownMenuItem(value: t, child: Text(t.label)),
+                )
+                .toList(),
+            onChanged: (v) {
+              if (v != null) context.read<CartProvider>().setOrderType(v);
+            },
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: ActionChip(
+              avatar: const Icon(Icons.table_restaurant, size: 16),
+              label: Text(
+                cart.table?.displayName ??
+                    (cart.orderType == RestoOrderType.dineIn
+                        ? 'Pilih meja'
+                        : 'Tanpa meja'),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onPressed: cart.orderType == RestoOrderType.dineIn
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const TableSelectionScreen(),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          IconButton(
+            tooltip: 'Catatan dapur',
+            icon: Icon(
+              Icons.note_alt_outlined,
+              size: 20,
+              color: (cart.orderNote?.isNotEmpty == true)
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            onPressed: () => _editOrderNote(context, cart),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editOrderNote(BuildContext context, CartProvider cart) async {
+    final ctrl = TextEditingController(text: cart.orderNote ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Catatan Dapur', style: TextStyle(fontSize: 15)),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'mis. level 3, es sedikit, tanpa bawang',
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (result != null && context.mounted) {
+      context.read<CartProvider>().setOrderNote(
+        result.isEmpty ? null : result,
+      );
+    }
   }
 
   Widget _buildScannerPanel(BuildContext context) {
@@ -1865,3 +1997,4 @@ class _CustomerSearchDialogState extends State<CustomerSearchDialog> {
     );
   }
 }
+

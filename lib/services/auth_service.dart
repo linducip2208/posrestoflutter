@@ -76,3 +76,4 @@ class AuthService {
     await prefs.remove(_outletKey);
   }
 }
+

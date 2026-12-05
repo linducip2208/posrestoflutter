@@ -629,3 +629,4 @@ class _BalanceDialogState extends State<_BalanceDialog> {
     );
   }
 }
+

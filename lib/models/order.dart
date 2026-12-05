@@ -8,6 +8,11 @@ class OrderItem {
   final double unitPrice;
   final double subtotal;
 
+  /// Field resto (nullable agar kompatibel dengan backend retail lama).
+  final String? note;
+  final String? kitchenStatus;
+  final String? variantName;
+
   OrderItem({
     required this.id,
     required this.productId,
@@ -15,6 +20,9 @@ class OrderItem {
     required this.quantity,
     required this.unitPrice,
     required this.subtotal,
+    this.note,
+    this.kitchenStatus,
+    this.variantName,
   });
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
@@ -23,10 +31,21 @@ class OrderItem {
       productId: safeInt(json['product_id']),
       productName: json['product'] is Map
           ? safeString(json['product']['name'])
-          : '',
+          : safeString(json['product_name']),
       quantity: safeInt(json['quantity']),
       unitPrice: safeDouble(json['unit_price']),
       subtotal: safeDouble(json['subtotal']),
+      note:
+          json['note']?.toString() ??
+          json['kitchen_note']?.toString() ??
+          json['notes']?.toString(),
+      kitchenStatus:
+          json['kitchen_status']?.toString() ??
+          json['status']?.toString(),
+      variantName:
+          (json['variant'] is Map
+              ? json['variant']['name']?.toString()
+              : json['variant_name']?.toString()),
     );
   }
 }
@@ -50,6 +69,14 @@ class Order {
   final List<OrderItem>? items;
   final List<Payment>? payments;
 
+  /// Field resto (nullable, backward-compat).
+  final int? tableId;
+  final String? tableNumber;
+  final String orderType;
+  final String? kitchenStatus;
+  final String? note;
+  final String? waiterName;
+
   Order({
     required this.id,
     required this.orderNumber,
@@ -68,6 +95,12 @@ class Order {
     required this.createdAt,
     this.items,
     this.payments,
+    this.tableId,
+    this.tableNumber,
+    this.orderType = 'dine_in',
+    this.kitchenStatus,
+    this.note,
+    this.waiterName,
   });
 
   factory Order.fromJson(Map<String, dynamic> json) {
@@ -111,6 +144,24 @@ class Order {
                 .map(Payment.fromJson)
                 .toList()
           : null,
+      tableId: json['table_id'] == null ? null : safeInt(json['table_id']),
+      tableNumber:
+          json['table_number']?.toString() ??
+          (json['table'] is Map
+              ? (json['table']['number']?.toString() ??
+                    json['table']['name']?.toString())
+              : null),
+      orderType: safeString(
+        json['order_type'] ?? json['type'],
+        'dine_in',
+      ),
+      kitchenStatus: json['kitchen_status']?.toString(),
+      note: json['note']?.toString() ?? json['notes']?.toString(),
+      waiterName:
+          json['waiter_name']?.toString() ??
+          (json['waiter'] is Map
+              ? safeString(json['waiter']['name'], '')
+              : null),
     );
   }
 }
@@ -145,3 +196,4 @@ class Payment {
     );
   }
 }
+

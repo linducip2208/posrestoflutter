@@ -279,3 +279,4 @@ class _InventoryReportScreenState extends State<InventoryReportScreen> {
     );
   }
 }
+

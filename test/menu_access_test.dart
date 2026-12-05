@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pos_retail/utils/menu_access.dart';
+import 'package:pos_resto/utils/menu_access.dart';
 
 void main() {
   group('menuVisibleForRole', () {
@@ -36,3 +36,4 @@ void main() {
     });
   });
 }
+

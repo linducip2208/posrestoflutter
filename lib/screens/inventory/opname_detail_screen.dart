@@ -374,3 +374,4 @@ class _OpnameDetailScreenState extends State<OpnameDetailScreen> {
     );
   }
 }
+

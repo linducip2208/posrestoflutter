@@ -117,7 +117,7 @@ class PrinterService {
 
     // Header
     bytes += generator.text(
-      'POS RETAIL',
+      'POS RESTO',
       styles: const PosStyles(
         align: PosAlign.center,
         bold: true,
@@ -266,16 +266,71 @@ class PrinterService {
 
     bytes += generator.hr();
     bytes += generator.text(
-      'Terima kasih telah berbelanja!',
+      'Terima kasih atas kunjungan Anda!',
       styles: const PosStyles(align: PosAlign.center),
     );
     bytes += generator.text(
-      'Barang yang sudah dibeli tidak dapat ditukar',
+      'Makanan yang sudah dipesan tidak dapat dibatalkan',
       styles: const PosStyles(align: PosAlign.center),
     );
     bytes += generator.feed(3);
     bytes += generator.cut();
 
+    await _printCharacteristic!.write(bytes, withoutResponse: true);
+  }
+
+  /// Tiket dapur/bar: hanya nama item + qty + catatan, huruf besar.
+  /// Dipisah dari struk kasir agar staf dapur tidak perlu melihat harga.
+  Future<void> printKitchenTicket({
+    required String orderNumber,
+    String? tableNumber,
+    String orderType = 'dine_in',
+    String? note,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    if (_printCharacteristic == null) return;
+    final profile = await CapabilityProfile.load();
+    final generator = Generator(PaperSize.mm80, profile);
+    List<int> bytes = [];
+    bytes += generator.text(
+      '*** DAPUR ***',
+      styles: const PosStyles(
+        align: PosAlign.center,
+        bold: true,
+        height: PosTextSize.size2,
+        width: PosTextSize.size2,
+      ),
+    );
+    bytes += generator.text(
+      tableNumber != null && tableNumber.isNotEmpty
+          ? 'Meja $tableNumber · $orderType'
+          : orderType,
+      styles: const PosStyles(align: PosAlign.center, bold: true),
+    );
+    bytes += generator.text(
+      'No: $orderNumber',
+      styles: const PosStyles(align: PosAlign.center),
+    );
+    if (note != null && note.isNotEmpty) {
+      bytes += generator.text(
+        'Catatan: $note',
+        styles: const PosStyles(align: PosAlign.center, bold: true),
+      );
+    }
+    bytes += generator.hr();
+    for (final item in items) {
+      final name = item['name'].toString();
+      final qty = item['qty'].toString();
+      bytes += generator.text(
+        '$qty x $name',
+        styles: const PosStyles(bold: true),
+      );
+      final itemNote = item['note']?.toString() ?? '';
+      if (itemNote.isNotEmpty) bytes += generator.text('  -> $itemNote');
+    }
+    bytes += generator.hr();
+    bytes += generator.feed(3);
+    bytes += generator.cut();
     await _printCharacteristic!.write(bytes, withoutResponse: true);
   }
 
@@ -597,3 +652,4 @@ class PrinterService {
     );
   }
 }
+

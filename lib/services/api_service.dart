@@ -198,3 +198,4 @@ class ApiException implements Exception {
 class ApiNetworkException extends ApiException {
   ApiNetworkException(String message) : super(statusCode: 0, message: message);
 }
+

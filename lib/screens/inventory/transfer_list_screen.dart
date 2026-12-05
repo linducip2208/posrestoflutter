@@ -714,3 +714,4 @@ class _TransferQtyDialogState extends State<_TransferQtyDialog> {
     );
   }
 }
+

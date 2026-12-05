@@ -17,3 +17,4 @@ class Outlet {
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'code': code};
 }
+

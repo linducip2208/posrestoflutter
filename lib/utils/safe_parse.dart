@@ -18,3 +18,4 @@ String safeString(dynamic v, [String fallback = '']) {
   if (v is String) return v;
   return v.toString();
 }
+

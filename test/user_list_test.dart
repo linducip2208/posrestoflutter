@@ -6,10 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
-import 'package:pos_retail/l10n/lang_provider.dart';
-import 'package:pos_retail/providers/auth_provider.dart';
-import 'package:pos_retail/screens/system/user_list_screen.dart';
-import 'package:pos_retail/services/api_service.dart';
+import 'package:pos_resto/l10n/lang_provider.dart';
+import 'package:pos_resto/providers/auth_provider.dart';
+import 'package:pos_resto/screens/system/user_list_screen.dart';
+import 'package:pos_resto/services/api_service.dart';
 
 Widget _wrap(Widget child) {
   return MultiProvider(
@@ -115,3 +115,4 @@ void main() {
     expect(find.text('Budi Kasir'), findsOneWidget);
   });
 }
+

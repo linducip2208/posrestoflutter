@@ -145,3 +145,4 @@ class SyncStatusCard extends StatelessWidget {
     return S.t(context, 'Tidak ada transaksi tertunda.');
   }
 }
+

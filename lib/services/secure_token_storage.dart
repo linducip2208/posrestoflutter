@@ -32,3 +32,4 @@ class SecureTokenStorage {
 
   Future<void> clearToken() => _secure.delete(key: _tokenKey);
 }
+

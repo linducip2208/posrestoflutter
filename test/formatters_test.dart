@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pos_retail/utils/formatters.dart';
+import 'package:pos_resto/utils/formatters.dart';
 
 void main() {
   group('Fmt uang', () {
@@ -53,18 +53,18 @@ void main() {
     test('path relatif disk public → /storage/', () {
       expect(
         Fmt.productImageUrl('products/kaos.jpg'),
-        'https://posretail.whitelabel.co.id/storage/products/kaos.jpg',
+        'https://posresto.whitelabel.co.id/storage/products/kaos.jpg',
       );
     });
 
     test('path berawalan / dipertahankan', () {
       expect(
         Fmt.productImageUrl('/storage/x.png'),
-        'https://posretail.whitelabel.co.id/storage/x.png',
+        'https://posresto.whitelabel.co.id/storage/x.png',
       );
       expect(
         Fmt.productImageUrl('storage/x.png'),
-        'https://posretail.whitelabel.co.id/storage/x.png',
+        'https://posresto.whitelabel.co.id/storage/x.png',
       );
     });
 
@@ -79,3 +79,4 @@ void main() {
     });
   });
 }
+

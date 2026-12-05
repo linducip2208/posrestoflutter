@@ -27,3 +27,4 @@ class LangProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
+

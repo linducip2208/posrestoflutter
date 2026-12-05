@@ -753,3 +753,4 @@ class _DepositAmountDialogState extends State<_DepositAmountDialog> {
     );
   }
 }
+

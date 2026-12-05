@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pos_retail/models/product.dart';
-import 'package:pos_retail/providers/cart_provider.dart';
+import 'package:pos_resto/models/product.dart';
+import 'package:pos_resto/providers/cart_provider.dart';
 
 Product _product({List<ProductVariant> variants = const []}) {
   return Product(
@@ -66,7 +66,7 @@ void main() {
       );
       cart.addItem(p, variant: p.variants.first);
       expect(cart.items.single.displayName, 'Kaos · M');
-      expect(cart.items.single.lineKey, '10:1');
+      expect(cart.items.single.lineKey, '10:1:null:');
     });
 
     test('quantity di atas batas server dipangkas ke maxQuantity', () {
@@ -118,3 +118,4 @@ void main() {
     });
   });
 }
+

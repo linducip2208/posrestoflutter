@@ -568,3 +568,4 @@ class OfflineSyncService {
     _db = null;
   }
 }
+

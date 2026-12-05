@@ -30,3 +30,4 @@ const List<String> reportRoles = ['owner', 'admin', 'manager'];
 /// Peran yang boleh mengelola pengguna (tanpa manager: matrix akses
 /// menempatkan user-management di admin/owner).
 const List<String> userAdminRoles = ['owner', 'admin'];
+
