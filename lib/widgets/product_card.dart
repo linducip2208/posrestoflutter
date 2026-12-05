@@ -25,8 +25,13 @@ class ProductCard extends StatelessWidget {
     final imageUrl = Fmt.productImageUrl(product.image);
     final hasVariants = product.hasVariants;
     final stock = product.sellableStock;
-    final outOfStock = !hasVariants && product.currentStock <= 0;
-    final lowStock = !hasVariants && !outOfStock && stock <= 10;
+    final outOfStock = !product.sellableNow;
+    final lowStock =
+        !hasVariants &&
+        product.isAvailable &&
+        !outOfStock &&
+        stock <= 10;
+    final unavailable = !product.isAvailable;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -45,7 +50,7 @@ class ProductCard extends StatelessWidget {
                       color: Colors.black.withValues(alpha: 0.45),
                       alignment: Alignment.center,
                       child: Text(
-                        'Stok habis',
+                        unavailable ? 'Tidak tersedia' : 'Habis',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,

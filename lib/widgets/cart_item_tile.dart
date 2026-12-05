@@ -6,13 +6,15 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'common/quantity_stepper.dart';
 
-/// Baris item keranjang: nama (+varian), harga, kuantitas, diskon per item.
+/// Baris item keranjang: nama (+varian), harga, kuantitas, diskon per item,
+/// catatan dapur + modifier resto.
 class CartItemTile extends StatefulWidget {
   final CartItem item;
   final int index;
   final Function(int, int) onQuantityChanged;
   final Function(int, double) onDiscountChanged;
   final VoidCallback onRemove;
+  final Function(int, String?)? onNoteChanged;
 
   const CartItemTile({
     super.key,
@@ -21,6 +23,7 @@ class CartItemTile extends StatefulWidget {
     required this.onQuantityChanged,
     required this.onDiscountChanged,
     required this.onRemove,
+    this.onNoteChanged,
   });
 
   @override
@@ -56,6 +59,41 @@ class _CartItemTileState extends State<CartItemTile> {
 
   String _formatPercent(double value) =>
       value == value.roundToDouble() ? '${value.toInt()}' : '$value';
+
+  Future<void> _editNote(BuildContext context) async {
+    final ctrl = TextEditingController(text: widget.item.note ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Catatan item', style: TextStyle(fontSize: 15)),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            hintText: 'mis. tanpa bawang, level 3',
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, ctrl.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) {
+      widget.onNoteChanged?.call(
+        widget.index,
+        result.isEmpty ? null : result,
+      );
+      if (context.mounted) setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +138,29 @@ class _CartItemTileState extends State<CartItemTile> {
                             color: theme.colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
+                        ),
+                      if (item.modifiers.isNotEmpty)
+                        Text(
+                          item.modifiers
+                              .map((m) => '+${m.name} (${Fmt.rupiah(m.price)})')
+                              .join(', '),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            color: const Color(0xFFB45309),
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (item.note?.isNotEmpty == true)
+                        Text(
+                          '↳ ${item.note!}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            fontStyle: FontStyle.italic,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                     ],
                   ),
@@ -148,6 +209,19 @@ class _CartItemTileState extends State<CartItemTile> {
                   ),
                   visualDensity: VisualDensity.compact,
                 ),
+                if (widget.onNoteChanged != null)
+                  IconButton(
+                    onPressed: () => _editNote(context),
+                    tooltip: 'Catatan dapur',
+                    icon: Icon(
+                      Icons.note_alt_outlined,
+                      size: 16,
+                      color: (item.note?.isNotEmpty == true)
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 QuantityStepper(
                   value: item.quantity,
                   min: 0,

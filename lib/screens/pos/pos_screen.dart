@@ -1543,6 +1543,7 @@ class _PosScreenState extends State<PosScreen> {
         onQuantityChanged: (idx, qty) => cart.updateQuantity(idx, qty),
         onDiscountChanged: (idx, pct) => cart.updateDiscount(idx, pct),
         onRemove: () => cart.removeItem(i),
+        onNoteChanged: (idx, note) => cart.setItemNote(idx, note),
       ),
     );
   }

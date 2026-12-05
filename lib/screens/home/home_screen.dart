@@ -14,12 +14,12 @@ import '../../widgets/common/metric_card.dart';
 import '../../widgets/common/section_header.dart';
 import '../../widgets/common/status_badge.dart';
 import '../../widgets/common/sync_status_card.dart';
-import '../customers/customer_list_screen.dart';
-import '../more/stock_alert_screen.dart';
+import '../kitchen/kitchen_screen.dart';
 import '../more/sync_screen.dart';
 import '../orders/order_detail_screen.dart';
 import '../orders/orders_screen.dart';
 import '../outlet/outlet_selection_screen.dart';
+import '../tables/table_selection_screen.dart';
 
 /// Beranda: ringkasan operasional hari ini untuk outlet aktif.
 ///
@@ -310,22 +310,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => widget.onOpenTab?.call(1),
                         ),
                         _quickAction(
+                          icon: Icons.table_restaurant_outlined,
+                          color: AppColors.success,
+                          label: 'Meja',
+                          onTap: () =>
+                              _open(const TableSelectionScreen()),
+                        ),
+                        _quickAction(
+                          icon: Icons.soup_kitchen_outlined,
+                          color: AppColors.warning,
+                          label: 'Dapur',
+                          onTap: () => _open(const KitchenScreen()),
+                        ),
+                        _quickAction(
                           icon: Icons.history,
                           color: AppColors.textSecondary,
                           label: S.t(context, 'Riwayat'),
                           onTap: () => _open(const OrdersScreen()),
-                        ),
-                        _quickAction(
-                          icon: Icons.people_outline,
-                          color: AppColors.success,
-                          label: S.t(context, 'Pelanggan'),
-                          onTap: () => _open(const CustomerListScreen()),
-                        ),
-                        _quickAction(
-                          icon: Icons.warning_amber_rounded,
-                          color: AppColors.warning,
-                          label: S.t(context, 'Peringatan Stok'),
-                          onTap: () => _open(const StockAlertScreen()),
                         ),
                       ],
                     );

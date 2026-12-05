@@ -68,7 +68,7 @@ class OfflineSyncService {
     _db = await databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onCreate: (db, version) async {
           await db.execute('''
         CREATE TABLE products (
@@ -77,6 +77,8 @@ class OfflineSyncService {
           name TEXT, sku TEXT, barcode TEXT,
           selling_price REAL, current_stock INTEGER,
           image TEXT, category_name TEXT,
+          is_available INTEGER DEFAULT 1,
+          station TEXT,
           updated_at TEXT
         )
       ''');
@@ -111,6 +113,9 @@ class OfflineSyncService {
           }
           if (oldVersion < 5) {
             await _createPaymentMethodsTable(db);
+          }
+          if (oldVersion < 6) {
+            await _upgradeProductsV6(db);
           }
         },
       ),
@@ -156,6 +161,17 @@ class OfflineSyncService {
       v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '') ?? 0;
   int _int(dynamic v) => v is int ? v : int.tryParse(v?.toString() ?? '') ?? 0;
 
+  int _isAvail(Map<String, dynamic> p) {
+    final raw = p.containsKey('is_available')
+        ? p['is_available']
+        : p['available'];
+    if (raw == null) return 1;
+    if (raw is bool) return raw ? 1 : 0;
+    if (raw is num) return raw != 0 ? 1 : 0;
+    final s = raw.toString().toLowerCase();
+    return (s == '0' || s == 'false') ? 0 : 1;
+  }
+
   Future<void> _createPaymentMethodsTable(Database db) async {
     // v5: cache metode pembayaran agar checkout offline tetap bisa
     // memilih metode (payload antrean memakai id yang sama).
@@ -196,6 +212,20 @@ class OfflineSyncService {
     );
   }
 
+  Future<void> _upgradeProductsV6(Database db) async {
+    // v6: kolom resto untuk cache offline (backward-compat: default tersedia).
+    final cols = await db.rawQuery('PRAGMA table_info(products)');
+    final names = cols.map((c) => c['name'] as String).toSet();
+    if (!names.contains('is_available')) {
+      await db.execute(
+        'ALTER TABLE products ADD COLUMN is_available INTEGER DEFAULT 1',
+      );
+    }
+    if (!names.contains('station')) {
+      await db.execute('ALTER TABLE products ADD COLUMN station TEXT');
+    }
+  }
+
   // Cache produk: UPSERT per baris (replace), TANPA delete massal.
   // Hasil search tidak boleh menghapus katalog yang sudah tersimpan,
   // dan cache tidak boleh tercampur antar outlet.
@@ -216,10 +246,12 @@ class OfflineSyncService {
         'barcode': p['barcode']?.toString(),
         'selling_price': _num(p['selling_price']),
         'current_stock': _int(p['current_stock']),
-        'image': p['image']?.toString(),
+        'image': (p['image'] ?? p['image_url'])?.toString(),
         'category_name': p['category'] is Map
             ? p['category']['name']?.toString()
             : p['category_name']?.toString(),
+        'is_available': _isAvail(p),
+        'station': (p['station'] ?? p['kitchen_station'])?.toString(),
         'updated_at': now,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       final variants = p['variants'];
