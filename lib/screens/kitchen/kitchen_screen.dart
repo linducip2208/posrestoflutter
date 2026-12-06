@@ -40,12 +40,72 @@ class _KitchenScreenState extends State<KitchenScreen> {
     }
   }
 
+  String? _nextStatus(String ks) {
+    switch (ks) {
+      case KitchenStatus.newest:
+        return KitchenStatus.cooking;
+      case KitchenStatus.cooking:
+        return KitchenStatus.ready;
+      case KitchenStatus.ready:
+        return KitchenStatus.served;
+      default:
+        return null;
+    }
+  }
+
+  String _nextLabel(String? next) {
+    switch (next) {
+      case KitchenStatus.cooking:
+        return 'Mulai Masak';
+      case KitchenStatus.ready:
+        return 'Siap Saji';
+      case KitchenStatus.served:
+        return 'Tandai Disajikan';
+      default:
+        return 'Lanjut';
+    }
+  }
+
+  int _rank(String ks) {
+    switch (ks) {
+      case KitchenStatus.newest:
+        return 0;
+      case KitchenStatus.cooking:
+        return 1;
+      case KitchenStatus.ready:
+        return 2;
+      default:
+        return 3;
+    }
+  }
+
+  Future<void> _advance(BuildContext context, int orderId, String next) async {
+    final ok = await context.read<OrderProvider>().updateKitchenStatus(
+      orderId,
+      next,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Status dapur → ${KitchenStatus.label(next)}.'
+              : 'Backend belum dukung status dapur (tampil lokal dibatalkan).',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final op = context.watch<OrderProvider>();
     final orders = op.orders
         .where((o) => o.orderStatus != 'cancelled' && o.orderStatus != 'done')
-        .toList();
+        .toList()
+      ..sort((a, b) => _rank(
+        a.kitchenStatus ?? KitchenStatus.newest,
+      ).compareTo(_rank(b.kitchenStatus ?? KitchenStatus.newest)));
 
     return Scaffold(
       appBar: AppBar(
@@ -146,6 +206,22 @@ class _KitchenScreenState extends State<KitchenScreen> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          if (_nextStatus(ks) != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: AppSpacing.sm),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () => _advance(
+                                    context,
+                                    o.id,
+                                    _nextStatus(ks)!,
+                                  ),
+                                  icon: const Icon(Icons.arrow_forward, size: 16),
+                                  label: Text(_nextLabel(_nextStatus(ks))),
+                                ),
                               ),
                             ),
                         ],

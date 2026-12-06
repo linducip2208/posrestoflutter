@@ -97,5 +97,50 @@ class OrderProvider extends ChangeNotifier {
       return null;
     }
   }
+
+  /// Maju status dapur (KDS). Optimistic: UI langsung berubah, rollback
+  /// bila server menolak (mis. backend retail lama 404 → kembalikan).
+  Future<bool> updateKitchenStatus(int orderId, String status) async {
+    final idx = _orders.indexWhere((o) => o.id == orderId);
+    if (idx < 0) return false;
+    final prev = _orders[idx];
+    _orders[idx] = Order(
+      id: prev.id,
+      orderNumber: prev.orderNumber,
+      customerId: prev.customerId,
+      customerName: prev.customerName,
+      outletId: prev.outletId,
+      outletName: prev.outletName,
+      cashierName: prev.cashierName,
+      queueNumber: prev.queueNumber,
+      subtotal: prev.subtotal,
+      discountAmount: prev.discountAmount,
+      taxAmount: prev.taxAmount,
+      totalAmount: prev.totalAmount,
+      paymentStatus: prev.paymentStatus,
+      orderStatus: prev.orderStatus,
+      createdAt: prev.createdAt,
+      items: prev.items,
+      payments: prev.payments,
+      tableId: prev.tableId,
+      tableNumber: prev.tableNumber,
+      orderType: prev.orderType,
+      kitchenStatus: status,
+      note: prev.note,
+      waiterName: prev.waiterName,
+    );
+    notifyListeners();
+    try {
+      await _api.post(
+        '/orders/$orderId/kitchen-status',
+        body: {'kitchen_status': status},
+      );
+      return true;
+    } catch (_) {
+      _orders[idx] = prev;
+      notifyListeners();
+      return false;
+    }
+  }
 }
 

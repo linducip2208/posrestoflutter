@@ -156,6 +156,7 @@ class _TableSelectionScreenState extends State<TableSelectionScreen> {
                               cart.setOrderType(RestoOrderType.dineIn);
                               Navigator.pop(context);
                             },
+                            onLongPress: () => _changeStatus(context, t),
                             child: Padding(
                               padding: const EdgeInsets.all(AppSpacing.sm),
                               child: Column(
@@ -188,6 +189,50 @@ class _TableSelectionScreenState extends State<TableSelectionScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _changeStatus(BuildContext context, RestoTable t) async {
+    final next = await showModalBottomSheet<TableStatus>(
+      context: context,
+      builder: (s) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'Status ${t.displayName}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            for (final s in TableStatus.values)
+              ListTile(
+                leading: Icon(_statusIcon(s)),
+                title: Text(s.label),
+                trailing: s == t.status ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, s),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (next == null || !context.mounted) return;
+    final ok = await context.read<TableProvider>().updateStatus(t.id, next);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '${t.displayName} → ${next.label}.'
+              : 'Backend belum dukung status meja.',
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
