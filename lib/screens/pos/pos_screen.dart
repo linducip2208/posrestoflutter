@@ -16,6 +16,7 @@ import '../../models/resto.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/table_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/offline_sync_service.dart';
 import '../../services/printer_service.dart';
@@ -493,6 +494,88 @@ class _PosScreenState extends State<PosScreen> {
     );
     if (entries == null || entries.isEmpty || !mounted) return;
     await _processOrder(entries);
+  }
+
+  /// Kirim ke dapur tanpa bayar (open bill): order dibuat dengan
+  /// `payments: []` + `kitchen_fire: true`. Offline → antre seperti biasa.
+  /// Meja dine-in otomatis ditandai occupied (best-effort, abaikan gagal).
+  Future<void> _fireToKitchen() async {
+    if (_isProcessing) return;
+    final cart = context.read<CartProvider>();
+    if (cart.items.isEmpty) return;
+
+    if (cart.orderType == RestoOrderType.dineIn && cart.table == null) {
+      _showSnack('Pilih meja dulu untuk Dine In.', SnackType.warning);
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const TableSelectionScreen()),
+      );
+      return;
+    }
+
+    setState(() => _isProcessing = true);
+    try {
+      final auth = context.read<AuthProvider>();
+      final orderProvider = context.read<OrderProvider>();
+      final outletId = auth.currentOutletId;
+      if (outletId == null) {
+        _showSnack('Pilih outlet dulu sebelum transaksi.', SnackType.error);
+        return;
+      }
+      final payload = cart.toOrderPayload();
+      payload['client_uuid'] = _clientUuidFor(payload);
+      payload['outlet_id'] = outletId;
+      payload['employee_id'] = auth.user?.id;
+      payload['payments'] = [];
+      payload['kitchen_fire'] = true;
+      final fireTable = cart.table;
+
+      if (!_isOnline) {
+        await _queueOffline(payload, cart);
+        _markTableOccupied(fireTable);
+        _showSnack('Terkirim ke dapur (offline, menunggu sinkron).', SnackType.warning);
+        return;
+      }
+      final order = await orderProvider.createOrder(payload);
+      if (order == null && orderProvider.lastErrorOffline) {
+        await _queueOffline(payload, cart);
+        _markTableOccupied();
+        return;
+      }
+      if (!mounted) return;
+      if (order != null) {
+        _clientUuid = null;
+        _clientUuidFingerprint = null;
+        final tableLabel = fireTable?.displayName;
+        cart.clear();
+        setState(() {
+          _selectedCustomer = null;
+          _queueNumber = order.orderNumber;
+        });
+        _markTableOccupied(fireTable);
+        _showSnack(
+          tableLabel != null
+              ? 'Pesanan $tableLabel terkirim ke dapur (${order.orderNumber}).'
+              : 'Pesanan terkirim ke dapur (${order.orderNumber}).',
+          SnackType.success,
+        );
+        unawaited(_loadProducts());
+      } else {
+        _showSnack(
+          orderProvider.error ?? 'Gagal mengirim ke dapur.',
+          SnackType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  void _markTableOccupied([RestoTable? table]) {
+    try {
+      table ??= context.read<CartProvider>().table;
+      if (table == null || table.id == 0) return;
+      context.read<TableProvider>().updateStatus(table.id, TableStatus.occupied);
+    } catch (_) {}
   }
 
   Future<void> _processOrder(List<PaymentEntry> paymentEntries) async {
@@ -1505,26 +1588,43 @@ class _PosScreenState extends State<PosScreen> {
           _cartTotals(context, cart),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton(
-                onPressed: cart.items.isEmpty || _isProcessing
-                    ? null
-                    : _checkout,
-                child: _isProcessing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        '${S.t(context, 'Bayar')} · ${Fmt.rupiah(cart.totalAmount)}',
-                      ),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: OutlinedButton.icon(
+                    onPressed: cart.items.isEmpty || _isProcessing
+                        ? null
+                        : _fireToKitchen,
+                    icon: const Icon(Icons.soup_kitchen_outlined, size: 18),
+                    label: const Text('Kirim ke Dapur'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: cart.items.isEmpty || _isProcessing
+                        ? null
+                        : _checkout,
+                    child: _isProcessing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            '${S.t(context, 'Bayar')} · ${Fmt.rupiah(cart.totalAmount)}',
+                          ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1671,6 +1771,18 @@ class _PosScreenState extends State<PosScreen> {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                tooltip: 'Kirim ke dapur',
+                onPressed: _isProcessing ? null : _fireToKitchen,
+                icon: const Icon(Icons.soup_kitchen_outlined, size: 20),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               FilledButton(
                 onPressed: _isProcessing ? null : _checkout,
                 child: _isProcessing
@@ -1692,7 +1804,7 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   Future<void> _openCartSheet() async {
-    final shouldCheckout = await showModalBottomSheet<bool>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -1734,17 +1846,37 @@ class _PosScreenState extends State<PosScreen> {
                   _cartTotals(context, cart),
                   Padding(
                     padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: cart.items.isEmpty
-                            ? null
-                            : () => Navigator.pop(sheetContext, true),
-                        child: Text(
-                          '${S.t(context, 'Bayar')} · ${Fmt.rupiah(cart.totalAmount)}',
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: 46,
+                          child: OutlinedButton.icon(
+                            onPressed: cart.items.isEmpty
+                                ? null
+                                : () => Navigator.pop(sheetContext, 'kitchen'),
+                            icon: const Icon(
+                              Icons.soup_kitchen_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Kirim ke Dapur'),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: AppSpacing.sm),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: cart.items.isEmpty
+                                ? null
+                                : () => Navigator.pop(sheetContext, 'pay'),
+                            child: Text(
+                              '${S.t(context, 'Bayar')} · ${Fmt.rupiah(cart.totalAmount)}',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -1754,8 +1886,11 @@ class _PosScreenState extends State<PosScreen> {
         );
       },
     );
-    if (shouldCheckout == true && mounted) {
+    if (!mounted) return;
+    if (action == 'pay') {
       await _checkout();
+    } else if (action == 'kitchen') {
+      await _fireToKitchen();
     }
   }
 

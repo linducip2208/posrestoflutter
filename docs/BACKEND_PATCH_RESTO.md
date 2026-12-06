@@ -58,6 +58,9 @@ current_order_id}]}` — persis yang diparse `RestoTable.fromJson`.
 - `dine_in` wajib `table_id` atau `table_number`.
 - `items[].note`, `items[].modifiers`, `note`, `table_id` boleh null
   (kompatibel retail lama).
+- `kitchen_fire: true` = buat order tanpa pembayaran (open bill);
+  server harus mengizinkan `payments: []` dan mengembalikan
+  `payment_status: unpaid` + `kitchen_status: new`.
 - `kitchen_status` hanya diubah oleh role dapur/kasir via
   `POST /orders/{id}/kitchen-status`.
 
