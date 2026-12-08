@@ -6,7 +6,9 @@ transaksi, cetak struk Bluetooth/PDF, dan
 mode offline dengan antrian sinkronisasi. Terhubung ke backend Laravel
 lewat **API v1**.
 
-> Backend: `https://github.com/linducip2208/posrestoflutter` (`/api/v1`)
+> Backend: `https://github.com/linducip2208/posresto` (`/api/v1`)
+> App: `https://github.com/linducip2208/posrestoflutter`
+> Prod: `https://posresto.whitelabel.co.id`
 
 ## Fitur
 
@@ -17,8 +19,9 @@ lewat **API v1**.
 - Dapur (KDS): daftar order aktif + status (`new/cooking/ready/served`)
 - POS: pencarian menu, scan barcode kamera (debounce, opsional), keranjang,
   diskon/item, modifier (+Keju/dll, dihitung ke unit price)
-- Checkout: tunai/split payment, cicilan/kasbon (legacy, disarankan nonaktif
-  untuk resto), customer, kembalian otomatis
+- Checkout: tunai/split payment, customer, kembalian otomatis
+  (cicilan/kasbon legacy disembunyikan dari UI resto; payload tetap
+  `is_installment=false` untuk kompatibilitas)
 - Anti double-tap: tombol bayar terkunci saat proses + `client_uuid` idempoten
 - Offline-first: order antre di SQLite (`pos_offline.db`), terkirim via
   `POST /orders/sync-batch` saat online; badge "menunggu kirim" + retry
@@ -27,15 +30,17 @@ lewat **API v1**.
 - Laporan: penjualan / pembelian / inventori per periode (API nyata)
 - Customer: cari, tambah, pilih + poin/loyalty
 - Pembelian: supplier (CRUD) + purchase order (buat, ship/receive/cancel)
-- Inventori: stock opname (sesi + approval), transfer antar outlet,
-  mutasi/audit trail, bahan baku + resep
-- Penjualan: retur (approve/reject), tahan transaksi (hold/resume),
-  cicilan & DP (jadwal + bayar)
+- Inventori: bahan baku + resep, stock opname (sesi + approval),
+  mutasi/audit trail (transfer antar outlet disembunyikan dari nav)
+- Penjualan: retur manajerial (approve/reject), tahan transaksi/open-bill
+  (hold/resume per meja)
 - Loyalitas & promo: reward (redeem + cek saldo), template diskon,
   grup pelanggan
-- Sistem: pengguna & peran (CRUD + matriks akses), absensi (clock in/out)
-- Menu "Lainnya" digating按 peran (kasir/gudang/manager/admin/owner,
-  fail-open bila peran tak dikenal; server tetap menegakkan 403)
+- Sistem: pengguna & peran (CRUD + matriks akses)
+- Menu "Lainnya" digating per peran (kasir/gudang/manager/admin/owner,
+  waiter/pelayan/dapur/kitchen; fail-open bila peran tak dikenal;
+  server tetap menegakkan 403). Cicilan, absensi, dan transfer stok
+  disembunyikan dari navigasi (file+test dipertahankan).
 - Bahasa Indonesia / English (toggle di Pengaturan, 733 kunci, ada test cakupan)
 - Branding: splash gradien biru, login + AppBar biru sesuai paket desain
 
@@ -75,14 +80,15 @@ lib/
     auth/ pos/ orders/ customers/ reports/ settings/ outlet/
     suppliers/ purchases/ inventory/ sales/ loyalty/ system/
   l10n/                    # Indonesia (kunci) + English
-  utils/safe_parse.dart + utils/menu_access.dart (gating menu按peran)
+  utils/safe_parse.dart + utils/menu_access.dart (gating menu per peran)
 ```
 
-> Modul server-baru (supplier, PO, opname, transfer, retur, dsb.)
-> memanggil endpoint `api/v1` yang belum ada di backend — layarnya
-> menampilkan pesan jujur + retry sampai backend live. Snippet Laravel
-> siap-tempel per grup ada di `docs/BACKEND_*_SNIPPET.md`; kontrak di
-> `docs/API_CONTRACT_MOBILE_PARITY.md`.
+> Kompatibilitas API aktual terhadap backend `posresto`:
+> `docs/POS_RESTO_API_COMPATIBILITY.md`. Endpoint yang belum tersedia
+> (`kitchen-status`, `/tables`, `/recipes`, dsb.) menampilkan pesan jujur +
+> retry; daftar BLOCKED ada di `docs/POS_RESTO_KNOWN_LIMITATIONS.md`.
+> Dokumen `BACKEND_PATCH_*` dan `API_CONTRACT_MOBILE_PARITY` adalah arsip
+> historis terhadap backend lama yang berbeda.
 
 ## Alur penting
 

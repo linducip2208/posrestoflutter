@@ -117,6 +117,10 @@ class ItemModifier {
 
   Map<String, dynamic> toJson() => {
     'modifier_id': id,
+    // Alias kompatibilitas backend posresto: validasi mewajibkan
+    // `modifiers.*.modifier_option_id`. Kirim dua-duanya agar kontrak
+    // resto (modifier_id) dan kontrak backend (modifier_option_id) lolos.
+    'modifier_option_id': id,
     'name': name,
     'price': price,
     'quantity': quantity,

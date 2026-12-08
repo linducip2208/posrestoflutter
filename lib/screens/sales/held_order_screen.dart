@@ -383,7 +383,8 @@ class _HoldFormDialogState extends State<_HoldFormDialog> {
   Future<void> _submit() async {
     final items = _items
         .where((e) => e.productId > 0 && e.qty > 0)
-        .map((e) => {'product_id': e.productId, 'qty': e.qty})
+        // Kirim `quantity` (kontrak backend) + `qty` (alias baca-ulang Flutter).
+        .map((e) => {'product_id': e.productId, 'quantity': e.qty, 'qty': e.qty})
         .toList();
     if (items.isEmpty) {
       setState(

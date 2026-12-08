@@ -60,9 +60,11 @@ class _PosScreenState extends State<PosScreen> {
 
   bool _isScanning = false;
   String _queueNumber = '';
-  bool _isInstallment = false;
-  String _installmentPeriod = 'monthly';
-  int _installmentCount = 1;
+  // Legacy retail (cicilan/kasbon) dinonaktifkan untuk resto: dipertahankan
+  // sebagai false konstan agar payload backend tetap kompatibel.
+  final bool _isInstallment = false;
+  final String _installmentPeriod = 'monthly';
+  final int _installmentCount = 1;
   Customer? _selectedCustomer;
   bool _isOnline = true;
   bool _isProcessing = false;
@@ -632,7 +634,6 @@ class _PosScreenState extends State<PosScreen> {
         cart.clear();
         setState(() {
           _selectedCustomer = null;
-          _isInstallment = false;
           _queueNumber = order.orderNumber;
         });
         _showSnack(
@@ -1194,83 +1195,8 @@ class _PosScreenState extends State<PosScreen> {
                       style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
                     ),
                   ),
-                FilterChip(
-                  label: Text(
-                    S.t(context, 'Cicilan/Kasbon'),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  selected: _isInstallment,
-                  onSelected: (v) => setState(() => _isInstallment = v),
-                  visualDensity: VisualDensity.compact,
-                ),
               ],
             ),
-            if (_isInstallment)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _installmentPeriod,
-                        isDense: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Periode',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.sm,
-                          ),
-                        ),
-                        style: const TextStyle(fontSize: 12),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'weekly',
-                            child: Text(
-                              S.t(context, 'Mingguan'),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'biweekly',
-                            child: Text(
-                              S.t(context, '2 Minggu'),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'monthly',
-                            child: Text(
-                              S.t(context, 'Bulanan'),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _installmentPeriod = v ?? 'monthly'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    SizedBox(
-                      width: 90,
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          labelText: 'Jumlah',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.sm,
-                          ),
-                        ),
-                        keyboardType: TextInputType.number,
-                        style: const TextStyle(fontSize: 12),
-                        onChanged: (v) => _installmentCount =
-                            int.tryParse(v)?.clamp(1, 60) ?? 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             if (_queueNumber.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),

@@ -543,6 +543,17 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = _customer;
+    // Deposit adalah fitur kasir-manajerial; sembunyikan dari peran resto
+    // operasional (waiter/pelayan/dapur/kitchen) agar tidak membingungkan.
+    // Server tetap sumber kebenaran (endpoint deposits menegakkan 403).
+    String? role;
+    try {
+      role = context.watch<AuthProvider>().user?.role?.trim().toLowerCase();
+    } catch (_) {
+      role = null;
+    }
+    final canManageDeposit =
+        role == null || role.isEmpty || {'owner', 'admin', 'manager'}.contains(role);
 
     return DraggableScrollableSheet(
       expand: false,
@@ -600,65 +611,67 @@ class _CustomerDetailSheetState extends State<_CustomerDetailSheet> {
           _infoRow(context, S.t(context, 'Alamat'), c.address),
           if (c.totalPoints != null)
             _infoRow(context, S.t(context, 'Poin'), '${c.totalPoints}'),
-          const Divider(height: AppSpacing.xl),
-          Text(
-            S.t(context, 'Saldo Deposit'),
-            style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            Fmt.rupiah(c.depositBalance),
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: theme.colorScheme.primary,
+          if (canManageDeposit) ...[
+            const Divider(height: AppSpacing.xl),
+            Text(
+              S.t(context, 'Saldo Deposit'),
+              style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            S.t(
-              context,
-              'Saldo ini disesuaikan manual (topup/pakai/refund) dan tercatat di server. Pembayaran checkout belum otomatis memakai saldo deposit.',
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              Fmt.rupiah(c.depositBalance),
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.primary,
+              ),
             ),
-            style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _adjustDeposit('topup'),
-                  icon: const Icon(Icons.add_card, size: 18),
-                  label: Text(
-                    S.t(context, 'Topup'),
-                    style: const TextStyle(fontSize: 12.5),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              S.t(
+                context,
+                'Saldo ini disesuaikan manual (topup/pakai/refund) dan tercatat di server. Pembayaran checkout belum otomatis memakai saldo deposit.',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: _busy ? null : () => _adjustDeposit('topup'),
+                    icon: const Icon(Icons.add_card, size: 18),
+                    label: Text(
+                      S.t(context, 'Topup'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : () => _adjustDeposit('use'),
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                  label: Text(
-                    S.t(context, 'Pakai'),
-                    style: const TextStyle(fontSize: 12.5),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: _busy ? null : () => _adjustDeposit('use'),
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                    label: Text(
+                      S.t(context, 'Pakai'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _adjustDeposit('refund'),
-                  icon: const Icon(Icons.undo, size: 18),
-                  label: Text(
-                    S.t(context, 'Refund'),
-                    style: const TextStyle(fontSize: 12.5),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _adjustDeposit('refund'),
+                    icon: const Icon(Icons.undo, size: 18),
+                    label: Text(
+                      S.t(context, 'Refund'),
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );

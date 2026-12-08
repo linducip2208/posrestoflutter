@@ -14,7 +14,6 @@ import '../customers/customer_list_screen.dart';
 import '../inventory/opname_list_screen.dart';
 import '../inventory/raw_material_screen.dart';
 import '../inventory/stock_movement_screen.dart';
-import '../inventory/transfer_list_screen.dart';
 import '../kitchen/kitchen_screen.dart';
 import '../loyalty/customer_group_screen.dart';
 import '../loyalty/discount_list_screen.dart';
@@ -26,11 +25,9 @@ import '../reports/inventory_report_screen.dart';
 import '../reports/purchase_report_screen.dart';
 import '../reports/report_screen.dart';
 import '../sales/held_order_screen.dart';
-import '../sales/installment_screen.dart';
 import '../sales/return_list_screen.dart';
 import '../settings/settings_screen.dart';
 import '../suppliers/supplier_list_screen.dart';
-import '../system/attendance_screen.dart';
 import '../system/user_list_screen.dart';
 import '../tables/table_selection_screen.dart';
 import 'about_screen.dart';
@@ -400,22 +397,6 @@ class _MoreScreenState extends State<MoreScreen> {
             onTap: () => _open(const ReturnListScreen()),
             roles: reportRoles,
           ),
-          _MenuEntry(
-            icon: Icons.pause_circle_outline,
-            color: AppColors.textSecondary,
-            label: S.t(context, 'Tahan Transaksi'),
-            subtitle: S.t(context, 'Hold / suspend keranjang sementara'),
-            onTap: () => _open(const HeldOrderScreen()),
-            roles: salesRoles,
-          ),
-          _MenuEntry(
-            icon: Icons.payments_outlined,
-            color: AppColors.success,
-            label: S.t(context, 'Cicilan & Uang Muka'),
-            subtitle: 'Legacy retail — disarankan nonaktif untuk resto',
-            onTap: () => _open(const InstallmentScreen()),
-            roles: reportRoles,
-          ),
         ],
       ),
       _MenuSection(
@@ -448,14 +429,6 @@ class _MoreScreenState extends State<MoreScreen> {
             label: S.t(context, 'Stock Opname'),
             subtitle: S.t(context, 'Hitung fisik & approval selisih'),
             onTap: () => _open(const OpnameListScreen()),
-            roles: stockRoles,
-          ),
-          _MenuEntry(
-            icon: Icons.swap_horiz,
-            color: AppColors.success,
-            label: S.t(context, 'Transfer Stok'),
-            subtitle: S.t(context, 'Pindah stok antar outlet'),
-            onTap: () => _open(const TransferListScreen()),
             roles: stockRoles,
           ),
           _MenuEntry(
@@ -544,13 +517,6 @@ class _MoreScreenState extends State<MoreScreen> {
             subtitle: S.t(context, 'Owner, Admin, Kasir, Gudang'),
             onTap: () => _open(const UserListScreen()),
             roles: userAdminRoles,
-          ),
-          _MenuEntry(
-            icon: Icons.fingerprint_outlined,
-            color: AppColors.success,
-            label: S.t(context, 'Absensi'),
-            subtitle: S.t(context, 'Clock in/out pegawai'),
-            onTap: () => _open(const AttendanceScreen()),
           ),
         ],
       ),
