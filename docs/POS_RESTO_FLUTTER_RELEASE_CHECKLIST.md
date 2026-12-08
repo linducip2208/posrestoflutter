@@ -22,8 +22,8 @@
 ## Build
 - [x] `flutter analyze` bersih
 - [x] `flutter test` 146/146
-- [ ] `flutter build apk --release` (ulang setelah perubahan v4.00)
-- [ ] `flutter build appbundle --release`
+- [x] `flutter build apk --release` — `app-release.apk` (78.8 MB)
+- [x] `flutter build appbundle --release` — `app-release.aab` (58.6 MB)
 - [ ] Simpan mapping/symbol bila perlu diagnosis crash
 
 ## Sebelum upload Play Console (butuh manusia)
