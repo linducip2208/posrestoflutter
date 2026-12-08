@@ -61,6 +61,53 @@ void main() {
       expect(provider.error, isNull);
     });
 
+    test('fetch memetakan session_id untuk pindah meja', () async {
+      ApiService.client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 5,
+                'number': 'B1',
+                'capacity': 4,
+                'status': 'occupied',
+                'current_order_id': 77,
+                'session_id': 12,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final provider = TableProvider();
+      await provider.fetchTables(outletId: 1);
+
+      expect(provider.tables.single.sessionId, 12);
+    });
+
+    test('transferSession mengirim dining_table_id tujuan', () async {
+      Map<String, dynamic>? sent;
+      String? path;
+      ApiService.client = MockClient((request) async {
+        path = request.url.path;
+        sent = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({'data': {'id': 12, 'status': 'open'}}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final provider = TableProvider();
+      final ok = await provider.transferSession(12, 8);
+
+      expect(ok, isTrue);
+      expect(path, endsWith('/resto/sessions/12/transfer'));
+      expect(sent!['dining_table_id'], 8);
+    });
+
     test('updateStatus optimistis memperbarui state lokal', () async {
       var calls = 0;
       ApiService.client = MockClient((request) async {

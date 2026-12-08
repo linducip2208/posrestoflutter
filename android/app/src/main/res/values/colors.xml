@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Biru brand untuk adaptive icon + splash (lihat generate_icons.ps1). -->
-    <color name="ic_launcher_background">#0258E3</color>
-    <color name="launch_background">#0258E3</color>
+    <!-- Biru brand untuk adaptive icon + splash (#1769F5). -->
+    <color name="ic_launcher_background">#1769F5</color>
+    <color name="launch_background">#1769F5</color>
 </resources>

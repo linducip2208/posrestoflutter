@@ -71,6 +71,9 @@ class RestoTable {
   final TableStatus status;
   final int? currentOrderId;
 
+  /// Sesi meja aktif (untuk pindah meja via `/resto/sessions/{id}/transfer`).
+  final int? sessionId;
+
   RestoTable({
     required this.id,
     required this.number,
@@ -78,6 +81,7 @@ class RestoTable {
     this.capacity = 4,
     this.status = TableStatus.available,
     this.currentOrderId,
+    this.sessionId,
   });
 
   String get displayName => name?.isNotEmpty == true ? name! : 'Meja $number';
@@ -95,6 +99,9 @@ class RestoTable {
       currentOrderId: json['current_order_id'] == null
           ? null
           : safeInt(json['current_order_id']),
+      sessionId: json['session_id'] == null
+          ? null
+          : safeInt(json['session_id']),
     );
   }
 }

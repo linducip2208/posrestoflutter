@@ -27,6 +27,7 @@ import '../../widgets/common/app_snackbar.dart';
 import '../../widgets/common/empty_state.dart';
 import '../../widgets/common/error_state.dart';
 import '../../widgets/common/loading_skeleton.dart';
+import '../../widgets/modifier_picker_sheet.dart';
 import '../../widgets/payment_dialog.dart';
 import '../../widgets/product_card.dart';
 import '../kitchen/kitchen_screen.dart';
@@ -70,6 +71,9 @@ class _PosScreenState extends State<PosScreen> {
   bool _isProcessing = false;
   bool _isSyncing = false;
   int _pendingSyncCount = 0;
+
+  /// Cache grup modifier per outlet+channel (`/resto/menu`), best-effort.
+  final Map<String, Map<int, List<ModifierGroup>>> _modifierCache = {};
   int _failedSyncCount = 0;
   String? _lastBarcode;
   DateTime? _lastScanAt;
@@ -183,6 +187,7 @@ class _PosScreenState extends State<PosScreen> {
         if (outletId != null && list.isNotEmpty) {
           await _offline.cacheProducts(list, outletId: outletId);
         }
+        unawaited(_attachModifierGroups());
         return;
       } on ApiException catch (e) {
         // Jaringan bermasalah → fallback cache lokal (tetap outlet-aware).
@@ -239,6 +244,53 @@ class _PosScreenState extends State<PosScreen> {
         _isLoadingProducts = false;
         _productError = S.tn(context, 'Gagal membaca cache produk.');
       });
+    }
+  }
+
+  /// Gabungkan grup modifier resmi (`/resto/menu?channel=`) ke produk POS.
+  /// Best-effort: gagal/404 = produk tetap tanpa modifier (server lama).
+  Future<void> _attachModifierGroups() async {
+    if (!_isOnline) return;
+    final outletId = _outletId;
+    if (outletId == null || _products.isEmpty || !mounted) return;
+    final channel = context.read<CartProvider>().orderType.value;
+    final cacheKey = '$outletId|$channel';
+    try {
+      var byProduct = _modifierCache[cacheKey];
+      if (byProduct == null) {
+        final response = await _api.get(
+          '/resto/menu',
+          query: {'channel': channel},
+        );
+        final dynamic data = response is Map
+            ? (response['data'] ?? response)
+            : response;
+        final list = data is List
+            ? data.whereType<Map<String, dynamic>>().toList()
+            : <Map<String, dynamic>>[];
+        byProduct = {};
+        for (final row in list) {
+          final groups = Product.parseModifierGroups(row);
+          if (groups.isNotEmpty) {
+            final id = int.tryParse('${row['id']}') ?? 0;
+            if (id > 0) byProduct[id] = groups;
+          }
+        }
+        _modifierCache[cacheKey] = byProduct;
+        if (_modifierCache.length > 8) {
+          _modifierCache.remove(_modifierCache.keys.first);
+        }
+      }
+      if (byProduct.isEmpty || !mounted) return;
+      setState(() {
+        _products = _products.map((p) {
+          final groups = byProduct![p.id];
+          if (groups == null || groups.isEmpty) return p;
+          return p.copyWithModifiers(groups);
+        }).toList();
+      });
+    } catch (_) {
+      // Abaikan: POS tetap jalan tanpa modifier.
     }
   }
 
@@ -315,7 +367,27 @@ class _PosScreenState extends State<PosScreen> {
       );
       return;
     }
+    if (product.hasModifiers) {
+      _pickModifiers(product);
+      return;
+    }
     context.read<CartProvider>().addItem(product);
+  }
+
+  /// Pilih modifier resmi sebelum masuk keranjang (ID opsi backend,
+  /// divalidasi server saat checkout).
+  Future<void> _pickModifiers(Product product, {ProductVariant? variant}) async {
+    final picked = await ModifierPickerSheet.show(
+      context,
+      product,
+      variant: variant,
+    );
+    if (picked == null || !mounted) return;
+    context.read<CartProvider>().addItem(
+          product,
+          variant: variant,
+          modifiers: picked,
+        );
   }
 
   /// Pilih varian sebelum masuk keranjang (harga & stok per varian
@@ -419,6 +491,10 @@ class _PosScreenState extends State<PosScreen> {
     );
 
     if (variant == null || !mounted) return;
+    if (product.hasModifiers) {
+      await _pickModifiers(product, variant: variant);
+      return;
+    }
     context.read<CartProvider>().addItem(product, variant: variant);
   }
 
@@ -434,10 +510,14 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
-  /// UUID checkout stabil: satu isi keranjang = satu client_uuid sehingga
-  /// retry setelah timeout / fallback offline tidak membuat order ganda.
+  /// UUID checkout stabil: satu isi keranjang + outlet = satu client_uuid
+  /// sehingga retry setelah timeout / fallback offline tidak membuat
+  /// order ganda, dan ganti outlet tidak memakai ulang UUID.
   String _clientUuidFor(Map<String, dynamic> payload) {
-    final fingerprint = jsonEncode(payload['items']);
+    final fingerprint = jsonEncode({
+      'outlet_id': payload['outlet_id'],
+      'items': payload['items'],
+    });
     if (_clientUuid == null || _clientUuidFingerprint != fingerprint) {
       _clientUuid = const Uuid().v4();
       _clientUuidFingerprint = fingerprint;
@@ -493,6 +573,7 @@ class _PosScreenState extends State<PosScreen> {
       context,
       total: cart.totalAmount,
       allowPartial: _isInstallment,
+      outletId: context.read<AuthProvider>().currentOutletId,
     );
     if (entries == null || entries.isEmpty || !mounted) return;
     await _processOrder(entries);
@@ -662,12 +743,18 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   /// Simpan transaksi ke antrean offline — TIDAK diklaim lunas oleh server.
+  /// Antrean ditandai pemilik (user/outlet) agar hanya pemilik yang sync.
   Future<void> _queueOffline(
     Map<String, dynamic> payload,
     CartProvider cart,
   ) async {
     final en = context.read<LangProvider>().isEnglish;
-    await _offline.queueOrder(payload);
+    final auth = context.read<AuthProvider>();
+    await _offline.queueOrder(
+      payload,
+      userId: auth.user?.id,
+      outletId: auth.currentOutletId,
+    );
     _clientUuid = null;
     _clientUuidFingerprint = null;
     cart.clear();
@@ -1246,7 +1333,11 @@ class _PosScreenState extends State<PosScreen> {
                 )
                 .toList(),
             onChanged: (v) {
-              if (v != null) context.read<CartProvider>().setOrderType(v);
+              if (v != null) {
+                context.read<CartProvider>().setOrderType(v);
+                // Harga channel + modifier bisa beda per tipe order.
+                unawaited(_attachModifierGroups());
+              }
             },
           ),
           const SizedBox(width: AppSpacing.xs),

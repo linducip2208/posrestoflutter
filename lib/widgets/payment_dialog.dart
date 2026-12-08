@@ -48,10 +48,14 @@ class PaymentDialog extends StatefulWidget {
   /// status pembayaran `partial` + sisa tagihan (`remaining_amount`).
   final bool allowPartial;
 
+  /// Outlet aktif untuk cache metode per outlet (null = scope sesi/global).
+  final int? outletId;
+
   const PaymentDialog({
     super.key,
     required this.total,
     this.allowPartial = false,
+    this.outletId,
   });
 
   /// Tampilkan sebagai bottom sheet. Return daftar pembayaran valid
@@ -60,12 +64,17 @@ class PaymentDialog extends StatefulWidget {
     BuildContext context, {
     required double total,
     bool allowPartial = false,
+    int? outletId,
   }) {
     return showModalBottomSheet<List<PaymentEntry>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => PaymentDialog(total: total, allowPartial: allowPartial),
+      builder: (_) => PaymentDialog(
+        total: total,
+        allowPartial: allowPartial,
+        outletId: outletId,
+      ),
     );
   }
 
@@ -132,11 +141,12 @@ class _PaymentDialogState extends State<PaymentDialog> {
       });
       if (list.isNotEmpty) {
         // Simpan untuk checkout offline berikutnya (fire-and-forget).
-        unawaited(_offline.cachePaymentMethods(raw));
+        unawaited(_offline.cachePaymentMethods(raw, outletId: widget.outletId));
       }
     } on ApiNetworkException catch (_) {
       // Offline: pakai daftar metode tersimpan bila ada.
-      final cached = await _offline.getCachedPaymentMethods();
+      final cached =
+          await _offline.getCachedPaymentMethods(outletId: widget.outletId);
       if (!mounted) return;
       final cachedMethods = cached.map(PaymentMethod.fromJson).toList();
       setState(() {

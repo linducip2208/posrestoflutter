@@ -21,6 +21,7 @@ import '../loyalty/reward_list_screen.dart';
 import '../outlet/outlet_selection_screen.dart';
 import '../products/product_list_screen.dart';
 import '../purchases/purchase_order_list_screen.dart';
+import '../reports/finance_screen.dart';
 import '../reports/inventory_report_screen.dart';
 import '../reports/purchase_report_screen.dart';
 import '../reports/report_screen.dart';
@@ -503,6 +504,14 @@ class _MoreScreenState extends State<MoreScreen> {
             label: S.t(context, 'Laporan Inventori'),
             subtitle: S.t(context, 'Menipis, overstock, akurasi'),
             onTap: () => _open(const InventoryReportScreen()),
+            roles: reportRoles,
+          ),
+          _MenuEntry(
+            icon: Icons.account_balance_outlined,
+            color: AppColors.success,
+            label: S.t(context, 'Finansial & BEP'),
+            subtitle: S.t(context, 'Laba rugi, impas, simulasi'),
+            onTap: () => _open(const FinanceScreen()),
             roles: reportRoles,
           ),
         ],

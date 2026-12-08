@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../models/outlet.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../services/offline_sync_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
+  final OfflineSyncService _offline = OfflineSyncService();
   User? _user;
   List<Outlet> _outlets = [];
   Outlet? _currentOutlet;
@@ -28,6 +30,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       _user = await _authService.login(email, password);
       await _resolveOutlets(autoPersistSingle: true);
+      _offline.setSession(userId: _user?.id, outletId: _currentOutlet?.id);
       _isLoading = false;
       notifyListeners();
       return true;
@@ -42,6 +45,8 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     await _authService.logout();
     await _authService.clearCurrentOutletId();
+    _offline.clearSession();
+    await _offline.clearLocalCache();
     _user = null;
     _outlets = [];
     _currentOutlet = null;
@@ -51,8 +56,11 @@ class AuthProvider extends ChangeNotifier {
   /// Sesi berakhir karena token kedaluwarsa (401).
   /// Membersihkan state lokal TANPA memanggil `/logout` agar tidak
   /// memicu 401 berantai; token tersimpan sudah dibersihkan ApiService.
+  /// Cache katalog ikut dibersihkan; antrean order tetap (bertanda pemilik).
   Future<void> expireSession() async {
     await _authService.logoutLocal();
+    _offline.clearSession();
+    await _offline.clearLocalCache();
     _user = null;
     _outlets = [];
     _currentOutlet = null;
@@ -111,6 +119,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> selectOutlet(Outlet outlet) async {
     _currentOutlet = outlet;
     await _authService.saveCurrentOutletId(outlet.id);
+    _offline.setSession(userId: _user?.id, outletId: outlet.id);
     notifyListeners();
   }
 }

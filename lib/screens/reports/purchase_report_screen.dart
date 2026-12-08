@@ -137,27 +137,34 @@ class _PurchaseReportScreenState extends State<PurchaseReportScreen> {
         for (final e in rawSuppliers.whereType<Map>()) {
           suppliers.add(
             _SupplierStat(
-              name: safeString(e['name'], noName),
+              // Kontrak backend: `supplier_name` (bukan `name`).
+              name: safeString(e['supplier_name'] ?? e['name'], noName),
               total: safeDouble(e['total']),
             ),
           );
         }
       }
-      final rawTrend = data['trend'];
+      // Backend tidak mengirim tren harian — kosong di mode server.
       final trend = <_TrendPoint>[];
-      if (rawTrend is List) {
-        for (final e in rawTrend.whereType<Map>()) {
-          final d = e['date']?.toString() ?? '';
-          if (d.isEmpty) continue;
-          trend.add(_TrendPoint(date: d, total: safeDouble(e['total'])));
+      // Outstanding dihitung dari rincian status backend
+      // (selain received/cancelled) agar konsisten dengan mode lokal.
+      var outstanding = 0;
+      final rawByStatus = data['by_status'];
+      if (rawByStatus is List) {
+        for (final e in rawByStatus.whereType<Map>()) {
+          final st = e['status']?.toString() ?? '';
+          if (_isOutstanding(st)) {
+            final c = e['count'];
+            outstanding += c is num ? c.toInt() : safeInt(c);
+          }
         }
       }
-      trend.sort((a, b) => a.date.compareTo(b.date));
       if (!mounted) return;
       setState(() {
-        _totalCost = safeDouble(data['total_cost']);
+        // Kontrak backend: `total_amount` (bukan `total_cost`).
+        _totalCost = safeDouble(data['total_amount'] ?? data['total_cost']);
         _poCount = safeInt(data['po_count']);
-        _outstandingPo = safeInt(data['outstanding_po']);
+        _outstandingPo = outstanding;
         _topSuppliers = suppliers;
         _trend = trend;
         _truncated = false;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/s.dart';
 import '../../models/resto.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
@@ -194,7 +195,8 @@ class _TableSelectionScreenState extends State<TableSelectionScreen> {
   }
 
   Future<void> _changeStatus(BuildContext context, RestoTable t) async {
-    final next = await showModalBottomSheet<TableStatus>(
+    final provider = context.read<TableProvider>();
+    final action = await showModalBottomSheet<String>(
       context: context,
       builder: (s) => SafeArea(
         child: Column(
@@ -215,26 +217,111 @@ class _TableSelectionScreenState extends State<TableSelectionScreen> {
                 leading: Icon(_statusIcon(s)),
                 title: Text(s.label),
                 trailing: s == t.status ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, s),
+                onTap: () => Navigator.pop(context, 'status:${s.value}'),
+              ),
+            if (t.sessionId != null)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: Text(S.t(context, 'Pindah meja (sesi aktif)')),
+                onTap: () => Navigator.pop(context, 'transfer'),
               ),
             const SizedBox(height: AppSpacing.sm),
           ],
         ),
       ),
     );
-    if (next == null || !context.mounted) return;
-    final ok = await context.read<TableProvider>().updateStatus(t.id, next);
+    if (action == null || !context.mounted) return;
+    if (action == 'transfer' && t.sessionId != null) {
+      await _transferTable(context, t);
+      return;
+    }
+    final status = TableStatus.fromValue(action.split(':').last);
+    final ok = await provider.updateStatus(t.id, status);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           ok
-              ? '${t.displayName} → ${next.label}.'
-              : 'Backend belum dukung status meja.',
+              ? '${t.displayName} → ${status.label}.'
+              : S.tn(context, 'Backend belum dukung status meja.'),
         ),
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  /// Pindah sesi meja aktif ke meja tujuan (transfer sesi + order).
+  Future<void> _transferTable(BuildContext context, RestoTable from) async {
+    final provider = context.read<TableProvider>();
+    final targets = provider.tables
+        .where((t) => t.id != from.id && t.status == TableStatus.available)
+        .toList();
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(S.tn(context, 'Tidak ada meja kosong tujuan.')),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    final target = await showModalBottomSheet<RestoTable>(
+      context: context,
+      builder: (s) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                S.t(context, 'Pindah ke meja'),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: targets.length,
+                itemBuilder: (_, i) {
+                  final t = targets[i];
+                  return ListTile(
+                    leading: const Icon(Icons.table_restaurant_outlined),
+                    title: Text(t.displayName),
+                    subtitle: Text('${t.status.label} · ${t.capacity} pax'),
+                    onTap: () => Navigator.pop(context, t),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (target == null || !context.mounted || from.sessionId == null) return;
+    final ok = await provider.transferSession(from.sessionId!, target.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? S.tn(context, '{from} dipindah ke {to}.', {
+                  'from': from.displayName,
+                  'to': target.displayName,
+                })
+              : S.tn(context, 'Pindah meja gagal. Coba lagi.'),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    if (ok && context.mounted) {
+      await provider.fetchTables(
+        outletId: context.read<AuthProvider>().currentOutletId,
+      );
+    }
   }
 }
 

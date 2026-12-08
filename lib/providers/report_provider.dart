@@ -166,8 +166,9 @@ class ReportProvider extends ChangeNotifier {
     _bestSellers = best.take(10).toList();
   }
 
-  /// Rekap per metode pembayaran. Endpoint orders hanya mengirim
-  /// `payment_method_id`; nama metode dipetakan dari `/payment-methods`.
+  /// Rekap per metode pembayaran (kas bersih = bruto - kembalian).
+  /// Hanya pembayaran sukses yang dihitung; endpoint orders hanya mengirim
+  /// `payment_method_id`, nama metode dipetakan dari `/payment-methods`.
   Future<void> loadPaymentBreakdownIfNeeded({required int? outletId}) async {
     if (_orders.isEmpty) return;
     final names = await _paymentMethodNames();
@@ -176,13 +177,14 @@ class ReportProvider extends ChangeNotifier {
       final payments = order.payments;
       if (payments == null) continue;
       for (final p in payments) {
+        if (!p.countsAsCash) continue;
         final id = p.paymentMethodId;
         final name = names[id] ?? 'Metode #$id';
         final prev = totals[id];
         totals[id] = PaymentBreakdown(
           name: name,
           count: (prev?.count ?? 0) + 1,
-          amount: (prev?.amount ?? 0) + p.amount,
+          amount: (prev?.amount ?? 0) + p.netAmount,
         );
       }
     }

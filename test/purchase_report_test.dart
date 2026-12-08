@@ -77,15 +77,15 @@ void main() {
             'data': {
               'start_date': today,
               'end_date': today,
-              'total_cost': 1500000,
+              'total_amount': 1500000,
               'po_count': 2,
-              'outstanding_po': 1,
-              'top_suppliers': [
-                {'name': 'PT Maju', 'total': '900000.00'},
-                {'name': 'CV Berkah', 'total': 600000},
+              'by_status': [
+                {'status': 'received', 'count': 1, 'total': 900000},
+                {'status': 'ordered', 'count': 1, 'total': 600000},
               ],
-              'trend': [
-                {'date': today, 'total': '1500000.00'},
+              'top_suppliers': [
+                {'supplier_name': 'PT Maju', 'total': '900000.00'},
+                {'supplier_name': 'CV Berkah', 'total': 600000},
               ],
             },
           }),
@@ -101,7 +101,8 @@ void main() {
 
     expect(find.text('PT Maju'), findsOneWidget);
     expect(find.text('CV Berkah'), findsOneWidget);
-    expect(find.text(today), findsWidgets);
+    // Kontrak backend aktual: tanpa tren harian + outstanding dari by_status.
+    expect(find.text('Belum ada tren pada periode ini.'), findsOneWidget);
     expect(
       find.text('Mode lokal (server belum tersedia).'),
       findsNothing,

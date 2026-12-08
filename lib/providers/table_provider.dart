@@ -70,9 +70,24 @@ class TableProvider extends ChangeNotifier {
           capacity: t.capacity,
           status: status,
           currentOrderId: t.currentOrderId,
+          sessionId: t.sessionId,
         );
         notifyListeners();
       }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Pindah sesi meja aktif ke meja lain (backend: transfer sesi + order).
+  /// Return false bila server menolak (mis. sesi tidak valid).
+  Future<bool> transferSession(int sessionId, int targetTableId) async {
+    try {
+      await _api.post(
+        '/resto/sessions/$sessionId/transfer',
+        body: {'dining_table_id': targetTableId},
+      );
       return true;
     } catch (_) {
       return false;

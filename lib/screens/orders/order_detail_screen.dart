@@ -13,6 +13,7 @@ import '../../widgets/common/error_state.dart';
 import '../../widgets/common/loading_skeleton.dart';
 import '../../widgets/common/quantity_stepper.dart';
 import '../../widgets/common/status_badge.dart';
+import '../../widgets/payment_dialog.dart';
 import 'orders_screen.dart' show orderStatusLabel, paymentStatusLabel;
 
 /// Detail transaksi lengkap: item, pembayaran, struk.
@@ -176,6 +177,84 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  /// Split bill: pindahkan sebagian item ke struk baru yang langsung
+  /// dibayar (kasir wajib memilih pembayaran agar struk anak tidak yatim —
+  /// aplikasi belum punya alur bayar-terpisah untuk struk anak).
+  Future<void> _openSplit(Order order) async {
+    final items = order.items ?? const [];
+    if (items.length < 2 &&
+        !(items.length == 1 && items.first.quantity > 1)) {
+      showAppSnackbar(
+        context,
+        S.tn(context, 'Butuh minimal 2 item untuk split bill.'),
+        type: SnackType.warning,
+      );
+      return;
+    }
+    final selection = await showModalBottomSheet<_RefundSelection>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _RefundSheet(items: items, splitMode: true),
+    );
+    if (selection == null || !mounted) return;
+
+    final byId = {for (final i in items) i.id: i};
+    double movedTotal = 0;
+    final moves = <Map<String, dynamic>>[];
+    selection.quantities.forEach((itemId, qty) {
+      final item = byId[itemId];
+      if (item == null || qty <= 0) return;
+      moves.add({'order_item_id': itemId, 'quantity': qty});
+      movedTotal += item.subtotal * qty / item.quantity;
+    });
+    if (moves.isEmpty || !mounted) return;
+
+    final entries = await PaymentDialog.show(
+      context,
+      total: movedTotal,
+      outletId: order.outletId,
+    );
+    if (entries == null || entries.isEmpty || !mounted) return;
+
+    setState(() => _loading = true);
+    try {
+      final child = await _op.splitBill(
+        order.id,
+        moves,
+        payments: entries
+            .map((e) => {'payment_method_id': e.method.id, 'amount': e.amount})
+            .toList(),
+      );
+      if (!mounted) return;
+      if (child != null) {
+        showAppSnackbar(
+          context,
+          S.tn(context, 'Struk baru {no} dibuat dan lunas.', {
+            'no': child.orderNumber,
+          }),
+          type: SnackType.success,
+        );
+        await _load();
+      } else {
+        showAppSnackbar(
+          context,
+          _op.error ?? S.tn(context, 'Split gagal. Coba lagi.'),
+          type: SnackType.error,
+        );
+        setState(() => _loading = false);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackbar(
+        context,
+        S.tn(context, 'Split gagal. Coba lagi.'),
+        type: SnackType.error,
+      );
+      setState(() => _loading = false);
+    }
+  }
+
   /// Refund parsial: pilih item + qty yang dikembalikan → server membuat
   /// Retur, memulihkan stok, dan mencatat kas keluar di shift bila ada.
   /// Izin dikendalikan server (butuh izin hapus-transaksi).
@@ -269,6 +348,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 tooltip: S.t(context, 'Refund'),
                 onPressed: () => _openRefund(order),
                 icon: const Icon(Icons.assignment_return_outlined),
+              ),
+            if (order.orderStatus != 'cancelled' &&
+                (order.items?.isNotEmpty ?? false))
+              IconButton(
+                tooltip: S.t(context, 'Split Bill'),
+                onPressed: () => _openSplit(order),
+                icon: const Icon(Icons.call_split_outlined),
               ),
           ],
         ],
@@ -571,11 +657,14 @@ class _RefundSelection {
   _RefundSelection({required this.quantities, required this.reason});
 }
 
-/// Sheet pemilihan item + qty yang akan direfund.
+/// Sheet pemilihan item + qty yang akan direfund / dipisah (split).
 class _RefundSheet extends StatefulWidget {
   final List<OrderItem> items;
 
-  const _RefundSheet({required this.items});
+  /// true = mode split bill (struk baru), false = mode refund.
+  final bool splitMode;
+
+  const _RefundSheet({required this.items, this.splitMode = false});
 
   @override
   State<_RefundSheet> createState() => _RefundSheetState();
@@ -624,15 +713,22 @@ class _RefundSheetState extends State<_RefundSheet> {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              S.t(context, 'Refund Item'),
+              widget.splitMode
+                  ? S.t(context, 'Split Bill')
+                  : S.t(context, 'Refund Item'),
               style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              S.t(
-                context,
-                'Pilih item dan jumlah yang dikembalikan. Stok akan ditambahkan kembali oleh server.',
-              ),
+              widget.splitMode
+                  ? S.t(
+                      context,
+                      'Pilih item dan jumlah yang dipisah ke struk baru.',
+                    )
+                  : S.t(
+                      context,
+                      'Pilih item dan jumlah yang dikembalikan. Stok akan ditambahkan kembali oleh server.',
+                    ),
               style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -681,18 +777,20 @@ class _RefundSheetState extends State<_RefundSheet> {
                 ),
               ),
             const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _reasonCtrl,
-              decoration: InputDecoration(
-                labelText: S.t(context, 'Alasan (opsional)'),
-                hintText: S.t(
-                  context,
-                  'mis. barang rusak, salah ukuran, pelanggan membatalkan',
+            if (!widget.splitMode)
+              TextField(
+                controller: _reasonCtrl,
+                decoration: InputDecoration(
+                  labelText: S.t(context, 'Alasan (opsional)'),
+                  hintText: S.t(
+                    context,
+                    'mis. barang rusak, salah ukuran, pelanggan membatalkan',
+                  ),
                 ),
+                maxLines: 2,
               ),
-              maxLines: 2,
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            if (!widget.splitMode) const SizedBox(height: AppSpacing.lg),
+            if (widget.splitMode) const SizedBox(height: AppSpacing.sm),
             SizedBox(
               height: 50,
               child: FilledButton.icon(
@@ -706,15 +804,27 @@ class _RefundSheetState extends State<_RefundSheet> {
                           reason: _reasonCtrl.text.trim(),
                         ),
                       ),
-                icon: const Icon(Icons.assignment_return_outlined, size: 18),
+                icon: Icon(
+                  widget.splitMode
+                      ? Icons.call_split_outlined
+                      : Icons.assignment_return_outlined,
+                  size: 18,
+                ),
                 label: Text(
                   _totalSelected == 0
-                      ? S.t(context, 'Pilih item untuk direfund')
-                      : '${S.t(context, 'Refund')} $_totalSelected '
-                            '${S.t(context, 'item')}',
+                      ? (widget.splitMode
+                            ? S.t(context, 'Pilih item untuk dipisah')
+                            : S.t(context, 'Pilih item untuk direfund'))
+                      : widget.splitMode
+                          ? '${S.t(context, 'Pisah')} $_totalSelected '
+                                '${S.t(context, 'item')}'
+                          : '${S.t(context, 'Refund')} $_totalSelected '
+                                '${S.t(context, 'item')}',
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.error,
+                  backgroundColor: widget.splitMode
+                      ? AppColors.primary
+                      : AppColors.error,
                   foregroundColor: Colors.white,
                 ),
               ),
