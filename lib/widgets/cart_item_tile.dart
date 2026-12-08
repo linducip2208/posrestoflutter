@@ -16,6 +16,10 @@ class CartItemTile extends StatefulWidget {
   final VoidCallback onRemove;
   final Function(int, String?)? onNoteChanged;
 
+  /// Dipanggil saat kasir menekan ikon ubah modifier (hanya bila produk
+  /// punya grup modifier resmi).
+  final VoidCallback? onEditModifiers;
+
   const CartItemTile({
     super.key,
     required this.item,
@@ -24,6 +28,7 @@ class CartItemTile extends StatefulWidget {
     required this.onDiscountChanged,
     required this.onRemove,
     this.onNoteChanged,
+    this.onEditModifiers,
   });
 
   @override
@@ -217,6 +222,20 @@ class _CartItemTileState extends State<CartItemTile> {
                       Icons.note_alt_outlined,
                       size: 16,
                       color: (item.note?.isNotEmpty == true)
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                if (widget.onEditModifiers != null &&
+                    item.product.hasModifiers)
+                  IconButton(
+                    onPressed: widget.onEditModifiers,
+                    tooltip: S.t(context, 'Ubah modifier'),
+                    icon: Icon(
+                      Icons.tune_outlined,
+                      size: 16,
+                      color: item.modifiers.isNotEmpty
                           ? theme.colorScheme.primary
                           : null,
                     ),

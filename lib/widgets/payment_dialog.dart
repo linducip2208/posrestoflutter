@@ -44,8 +44,9 @@ class PaymentEntry {
 class PaymentDialog extends StatefulWidget {
   final double total;
 
-  /// Kasbon/cicilan: DP boleh lebih kecil dari total. Server mencatat
+  /// Pembayaran sebagian: DP boleh lebih kecil dari total. Server mencatat
   /// status pembayaran `partial` + sisa tagihan (`remaining_amount`).
+  /// (Jalur cicilan/kasbon retail nonaktif di UI resto.)
   final bool allowPartial;
 
   /// Outlet aktif untuk cache metode per outlet (null = scope sesi/global).

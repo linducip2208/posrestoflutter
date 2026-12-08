@@ -1,5 +1,20 @@
 # Changelog — POS Resto Flutter
 
+## FINAL (2026-12-08) — audit menyeluruh + continuous execution
+- Brand retail terakhir dihapus (login `POSResto`; label `Gudang Bahan`, `VIP`).
+- Modifier: ubah modifier di keranjang; `order_channel` mengikuti tipe order;
+  tipe `pickup` (backend-valid).
+- Keranjang → struk: modifier tercetak di tiket dapur + struk (snapshot kasir).
+- KDS: auto-refresh 30 dtk + jeda background (polling jujur, bukan realtime).
+- Dashboard: kartu Operasional (tipe order, meja, dapur, shift, terlaris).
+- Keuangan: perbaikan mapping purchases + kas bersih + field Order lengkap.
+- Offline v7: isolasi user/outlet penuh + hapus cache saat logout (diuji).
+- i18n: seluruh label resto baru + coverage test.
+- Dokumen final: FINAL_AUDIT, FEATURE_ACCEPTANCE_MATRIX,
+  FLUTTER_API_COMPATIBILITY, TEST_REPORT, SECURITY_AUDIT, OFFLINE_SYNC_AUDIT,
+  RELEASE_CHECKLIST + CHANGELOG ini.
+- Tanpa edit backend; tanpa push (menunggu persetujuan).
+
 ## v4.00 (2026-12-08) — Commercial release candidate
 - Modifier resto menyeluruh: model grup/opsi resmi, merge `/resto/menu`,
   picker required/max, payload `modifier_option_id` (+test).

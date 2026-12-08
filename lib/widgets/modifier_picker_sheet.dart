@@ -14,22 +14,31 @@ class ModifierPickerSheet extends StatefulWidget {
   final Product product;
   final ProductVariant? variant;
 
+  /// Pilihan awal (untuk ubah modifier di keranjang).
+  final List<ItemModifier>? initial;
+
   const ModifierPickerSheet({
     super.key,
     required this.product,
     this.variant,
+    this.initial,
   });
 
   static Future<List<ItemModifier>?> show(
     BuildContext context,
     Product product, {
     ProductVariant? variant,
+    List<ItemModifier>? initial,
   }) {
     return showModalBottomSheet<List<ItemModifier>>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (_) => ModifierPickerSheet(product: product, variant: variant),
+      builder: (_) => ModifierPickerSheet(
+        product: product,
+        variant: variant,
+        initial: initial,
+      ),
     );
   }
 
@@ -39,7 +48,10 @@ class ModifierPickerSheet extends StatefulWidget {
 
 class _ModifierPickerSheetState extends State<ModifierPickerSheet> {
   /// optionId -> dipilih.
-  final Set<int> _selected = {};
+  late final Set<int> _selected = {
+    for (final m in widget.initial ?? const <ItemModifier>[])
+      if (m.id != null) m.id!,
+  };
   String? _error;
 
   double get _totalDelta {

@@ -189,6 +189,16 @@ class CartProvider extends ChangeNotifier {
     }
   }
 
+  /// Ganti modifier satu baris (baris lain tidak berubah posisi).
+  void setItemModifiers(int index, List<ItemModifier> modifiers) {
+    if (index >= 0 && index < _items.length) {
+      _items[index].modifiers
+        ..clear()
+        ..addAll(modifiers);
+      notifyListeners();
+    }
+  }
+
   void clear() {
     _items.clear();
     _taxPercent = 0;
@@ -204,9 +214,12 @@ class CartProvider extends ChangeNotifier {
     // Sumber kebenaran = server: total/diskon/pajak dihitung ulang di
     // CheckoutService. Client hanya kirim item + varian + diskon% per item
     // + field resto (nullable agar backend retail lama tetap jalan).
+    // order_channel mengikuti tipe order (kontrak backend: walk_in, dine_in,
+    // takeaway, pickup, delivery, qr, counter, waiter, online).
     return {
       'customer_id': _customerId,
       'order_type': _orderType.value,
+      'order_channel': _orderType.value,
       'table_id': _table?.id,
       'table_number': _table?.number,
       'note': _orderNote,

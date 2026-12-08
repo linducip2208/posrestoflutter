@@ -145,6 +145,8 @@ class ProductCard extends StatelessWidget {
     return Image.network(
       url,
       fit: BoxFit.cover,
+      // Batasi decode agar katalog besar tidak memakan memori.
+      cacheWidth: 400,
       errorBuilder: (_, _, _) => _placeholder(theme),
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded || frame != null) return child;

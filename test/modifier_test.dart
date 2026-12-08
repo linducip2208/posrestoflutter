@@ -72,6 +72,24 @@ void main() {
       expect(p.hasModifiers, isFalse);
     });
 
+    test('setItemModifiers mengganti modifier satu baris', () {
+      final p = Product.fromJson(_menuJson());
+      final cart = CartProvider();
+      cart.addItem(p);
+      cart.setItemModifiers(0, [
+        ItemModifier(id: 21, name: '+Keju', price: 5000),
+      ]);
+      expect(cart.items.single.modifiers.single.id, 21);
+      expect(cart.items.single.unitPrice, 25000);
+      // baris lain tidak ikut berubah
+      cart.addItem(p);
+      cart.setItemModifiers(1, [
+        ItemModifier(id: 22, name: '+Telur', price: 4000),
+      ]);
+      expect(cart.items[0].modifiers.single.id, 21);
+      expect(cart.items[1].modifiers.single.id, 22);
+    });
+
     test('payload checkout memakai modifier_option_id resmi', () {
       final p = Product.fromJson(_menuJson());
       final cart = CartProvider();

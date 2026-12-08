@@ -97,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(color: AppColors.text),
                         ),
                         TextSpan(
-                          text: 'Retail',
+                          text: 'Resto',
                           style: TextStyle(color: AppColors.primary),
                         ),
                       ],

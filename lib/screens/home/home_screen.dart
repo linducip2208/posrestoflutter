@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/s.dart';
 import '../../models/order.dart';
+import '../../models/resto.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/table_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/offline_sync_service.dart';
 import '../../theme/app_theme.dart';
@@ -15,6 +17,7 @@ import '../../widgets/common/section_header.dart';
 import '../../widgets/common/status_badge.dart';
 import '../../widgets/common/sync_status_card.dart';
 import '../kitchen/kitchen_screen.dart';
+import '../more/shift_screen.dart';
 import '../more/stock_alert_screen.dart';
 import '../more/sync_screen.dart';
 import '../orders/order_detail_screen.dart';
@@ -27,6 +30,36 @@ import '../tables/table_selection_screen.dart';
 /// Semua angka berasal dari endpoint nyata (`/orders/today`,
 /// `/inventory/forecast`). Bila data belum tersedia, UI menampilkan
 /// status kosong/error yang jujur — bukan angka contoh.
+
+/// Agregat murni untuk kartu Operasional (dapat diuji tanpa widget).
+Map<String, int> summarizeOrderTypes(List<Order> orders) {
+  final out = <String, int>{
+    'dine_in': 0,
+    'takeaway': 0,
+    'delivery': 0,
+    'online': 0,
+  };
+  for (final o in orders) {
+    out[o.orderType] = (out[o.orderType] ?? 0) + 1;
+  }
+  return out;
+}
+
+/// Agregat status dapur murni (kitchen_status null = baru).
+Map<String, int> summarizeKitchen(List<Order> orders) {
+  final out = <String, int>{
+    KitchenStatus.newest: 0,
+    KitchenStatus.cooking: 0,
+    KitchenStatus.ready: 0,
+    KitchenStatus.served: 0,
+  };
+  for (final o in orders) {
+    final ks = o.kitchenStatus ?? KitchenStatus.newest;
+    out[ks] = (out[ks] ?? 0) + 1;
+  }
+  return out;
+}
+
 class HomeScreen extends StatefulWidget {
   /// Pindah ke tab lain pada shell utama (0=Beranda, 1=Transaksi, dst).
   final void Function(int tab)? onOpenTab;
@@ -49,6 +82,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _pendingCount = 0;
   int _failedCount = 0;
   bool _syncing = false;
+
+  /// Status shift aktif (dari GET /shifts terbaru milik kasir).
+  bool? _shiftOpen;
+  String? _shiftInfo;
 
   int? _lastOutletId;
   late final void Function(bool) _connectivityListener;
@@ -81,9 +118,45 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     await Future.wait([
       context.read<OrderProvider>().fetchTodayOrders(outletId: outletId),
+      context.read<TableProvider>().fetchTables(outletId: outletId),
       _loadLowStock(outletId),
+      _loadShiftStatus(),
       _refreshQueueCounts(),
     ]);
+  }
+
+  /// Shift aktif kasir: entri terbaru dari GET /shifts (milik user login).
+  /// null = tak diketahui (tanpa izin / gagal dimuat); UI tidak mengarang.
+  Future<void> _loadShiftStatus() async {
+    try {
+      final response = await _api.get('/shifts', query: {'per_page': '1'});
+      final dynamic data = response is Map
+          ? (response['data'] ?? response)
+          : response;
+      final list = data is List
+          ? data.whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      if (list.isEmpty) {
+        setState(() {
+          _shiftOpen = false;
+          _shiftInfo = null;
+        });
+        return;
+      }
+      final latest = list.first;
+      final open = latest['status']?.toString() == 'open';
+      setState(() {
+        _shiftOpen = open;
+        _shiftInfo = open
+            ? (latest['opened_at']?.toString() ??
+                latest['created_at']?.toString())
+            : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _shiftOpen = null);
+    }
   }
 
   Future<void> _refreshQueueCounts() async {
@@ -289,6 +362,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: AppSpacing.lg),
 
                 Text(
+                  S.t(context, 'Operasional'),
+                  style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildOperationalCard(context, theme, orders),
+                const SizedBox(height: AppSpacing.lg),
+
+                Text(
                   S.t(context, 'Aksi Cepat'),
                   style: theme.textTheme.titleSmall?.copyWith(fontSize: 14),
                 ),
@@ -361,6 +442,217 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildRecentOrders(orders),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Kartu ringkasan operasional: tipe order, meja, dapur, shift,
+  /// menu terlaris — semua dihitung dari endpoint nyata yang sudah dimuat.
+  Widget _buildOperationalCard(
+    BuildContext context,
+    ThemeData theme,
+    List<Order> orders,
+  ) {
+    final tables = context.watch<TableProvider>().tables;
+    final byType = summarizeOrderTypes(orders);
+    final dineIn = byType['dine_in'] ?? 0;
+    final takeaway = byType['takeaway'] ?? 0;
+    final delivery = byType['delivery'] ?? 0;
+    final online = byType['online'] ?? 0;
+
+    final byKitchen = summarizeKitchen(orders);
+    final kNew = byKitchen['new'] ?? 0;
+    final kCooking = byKitchen['cooking'] ?? 0;
+    final kReady = byKitchen['ready'] ?? 0;
+
+    final occupied = tables
+        .where((t) => t.status == TableStatus.occupied)
+        .length;
+    final free = tables
+        .where(
+          (t) =>
+              t.status == TableStatus.available ||
+              t.status == TableStatus.reserved,
+        )
+        .length;
+
+    // Menu terlaris hari ini (agregat lokal dari order hari ini).
+    final qtyByMenu = <String, int>{};
+    for (final o in orders) {
+      for (final item in o.items ?? const <OrderItem>[]) {
+        final name = item.productName.isNotEmpty
+            ? item.productName
+            : 'Menu #${item.productId}';
+        qtyByMenu[name] = (qtyByMenu[name] ?? 0) + item.quantity;
+      }
+    }
+    final top = qtyByMenu.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    Widget chip(String label, int count, Color color) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+        ),
+        child: Text(
+          '$label · $count',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    S.t(context, 'Tipe pesanan'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _shiftBadge(context),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                chip('Dine-in', dineIn, AppColors.primary),
+                chip('Takeaway', takeaway, AppColors.success),
+                chip('Delivery', delivery, AppColors.accent),
+                if (online > 0) chip('Online', online, AppColors.warning),
+              ],
+            ),
+            const Divider(height: AppSpacing.lg),
+            Text(
+              S.t(context, 'Meja'),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            tables.isEmpty
+                ? Text(
+                    S.t(context, 'Belum ada data meja.'),
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                  )
+                : Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      chip(
+                        S.t(context, 'Kosong'),
+                        free,
+                        AppColors.success,
+                      ),
+                      chip(
+                        S.t(context, 'Terisi'),
+                        occupied,
+                        AppColors.error,
+                      ),
+                    ],
+                  ),
+            const Divider(height: AppSpacing.lg),
+            Text(
+              S.t(context, 'Dapur'),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                chip(S.t(context, 'Baru'), kNew, AppColors.primary),
+                chip(S.t(context, 'Dimasak'), kCooking, AppColors.warning),
+                chip(
+                  S.t(context, 'Siap Saji'),
+                  kReady,
+                  AppColors.success,
+                ),
+              ],
+            ),
+            if (top.isNotEmpty) ...[
+              const Divider(height: AppSpacing.lg),
+              Text(
+                S.t(context, 'Menu terlaris'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              for (final e in top.take(3))
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '${e.key} · ${e.value}x',
+                    style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Badge status shift kasir + aksi buka/tutup.
+  Widget _shiftBadge(BuildContext context) {
+    final open = _shiftOpen;
+    final label = open == null
+        ? S.t(context, 'Shift ?')
+        : open
+            ? S.t(context, 'Shift buka')
+            : S.t(context, 'Shift tutup');
+    final color = open == null
+        ? AppColors.textSecondary
+        : open
+            ? AppColors.success
+            : AppColors.warning;
+    return Tooltip(
+      message: _shiftInfo == null
+          ? label
+          : '${S.t(context, 'Dibuka')}: ${Fmt.dateTime(_shiftInfo)}',
+      child: InkWell(
+        onTap: () => _open(const ShiftScreen()),
+        borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.schedule, size: 13, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
           ),
         ),
       ),

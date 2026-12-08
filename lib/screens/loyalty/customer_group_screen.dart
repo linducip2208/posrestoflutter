@@ -129,7 +129,7 @@ class _CustomerGroupScreenState extends State<CustomerGroupScreen> {
         title: S.t(context, 'Tidak ada grup pelanggan'),
         message: S.t(
           context,
-          'Grup (Regular/Member/Reseller) dibuat dari web admin.',
+          'Grup (Regular/Member/VIP) dibuat dari web admin.',
         ),
         actionLabel: S.t(context, 'Coba Lagi'),
         onAction: _refresh,

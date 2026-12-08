@@ -22,7 +22,7 @@ class ProfileScreen extends StatelessWidget {
       case 'kasir':
         return S.t(context, 'Kasir');
       case 'gudang':
-        return S.t(context, 'Gudang');
+        return S.t(context, 'Gudang Bahan');
       default:
         return role ?? '-';
     }

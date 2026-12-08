@@ -59,7 +59,7 @@ class AppUser {
       case 'manager':
         return 'Manajer';
       case 'gudang':
-        return 'Gudang';
+        return 'Gudang Bahan';
       case 'waiter':
       case 'pelayan':
         return 'Pelayan';

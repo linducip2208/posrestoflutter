@@ -1,10 +1,11 @@
 import '../utils/safe_parse.dart';
 
 /// Tipe order khas resto. Nilai string diselaraskan dengan kontrak backend
-/// (`dine_in`, `takeaway`, `delivery`, `online`).
+/// (`dine_in`, `takeaway`, `pickup`, `delivery`, `online`).
 enum RestoOrderType {
   dineIn('dine_in', 'Dine In'),
   takeaway('takeaway', 'Takeaway'),
+  pickup('pickup', 'Pickup'),
   delivery('delivery', 'Delivery'),
   online('online', 'Online');
 
@@ -17,6 +18,9 @@ enum RestoOrderType {
     for (final t in RestoOrderType.values) {
       if (t.value == s) return t;
     }
+    // Kompatibel backend lama: walk_in/counter dianggap dine-in tanpa meja
+    // khusus (meja tetap wajib dipilih manual bila diperlukan).
+    if (s == 'walk_in' || s == 'counter') return RestoOrderType.dineIn;
     return RestoOrderType.dineIn;
   }
 }

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/s.dart';
 import '../../models/resto.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/order_provider.dart';
@@ -8,8 +11,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 
 /// KDS sederhana: daftar order aktif dengan status dapur.
-/// Mengandalkan field `kitchen_status` bila backend resto mengirimnya;
-/// bila tidak ada, tampilkan order terbaru sebagai "Baru".
+/// BUKAN realtime: refresh otomatis 30 detik (jeda saat aplikasi di
+/// background) + pull-to-refresh + tombol refresh manual.
 class KitchenScreen extends StatefulWidget {
   const KitchenScreen({super.key});
 
@@ -17,14 +20,56 @@ class KitchenScreen extends StatefulWidget {
   State<KitchenScreen> createState() => _KitchenScreenState();
 }
 
-class _KitchenScreenState extends State<KitchenScreen> {
+class _KitchenScreenState extends State<KitchenScreen>
+    with WidgetsBindingObserver {
+  /// Interval refresh otomatis KDS (hemat: berhenti saat background).
+  static const _refreshInterval = Duration(seconds: 30);
+  Timer? _refreshTimer;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final outletId = context.read<AuthProvider>().currentOutletId;
-      context.read<OrderProvider>().fetchTodayOrders(outletId: outletId);
+      _refresh();
+      _startAutoRefresh();
     });
+  }
+
+  @override
+  void dispose() {
+    _stopAutoRefresh();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      _startAutoRefresh();
+    } else {
+      _stopAutoRefresh();
+    }
+  }
+
+  void _startAutoRefresh() {
+    _stopAutoRefresh();
+    _refreshTimer = Timer.periodic(_refreshInterval, (_) => _refresh());
+  }
+
+  void _stopAutoRefresh() {
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    final outletId = context.read<AuthProvider>().currentOutletId;
+    unawaited(
+      context.read<OrderProvider>().fetchTodayOrders(outletId: outletId),
+    );
   }
 
   Color _tone(String? s) {
@@ -109,9 +154,10 @@ class _KitchenScreenState extends State<KitchenScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dapur (KDS)'),
+        title: Text(S.t(context, 'Dapur (KDS)')),
         actions: [
           IconButton(
+            tooltip: S.t(context, 'Muat ulang'),
             icon: const Icon(Icons.refresh),
             onPressed: () => op.fetchTodayOrders(
               outletId: context.read<AuthProvider>().currentOutletId,

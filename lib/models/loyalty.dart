@@ -98,7 +98,7 @@ class LoyaltyPoints {
   }
 }
 
-/// Grup pelanggan: Regular/Member/Reseller + diskon.
+/// Grup pelanggan: Regular/Member/VIP + diskon.
 /// Kontrak: GET /customer-groups.
 class CustomerGroup {
   final int id;

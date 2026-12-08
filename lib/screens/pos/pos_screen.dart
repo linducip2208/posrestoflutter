@@ -712,6 +712,10 @@ class _PosScreenState extends State<PosScreen> {
 
       if (!mounted) return;
       if (order != null) {
+        // Snapshot modifier per baris SEBELUM cart dibersihkan: server
+        // (order detail) belum mengekspos item modifier, jadi tiket dapur
+        // memakai data kasir ini agar modifier tetap tercetak.
+        final cartSnapshot = List<CartItem>.of(cart.items);
         cart.clear();
         setState(() {
           _selectedCustomer = null;
@@ -729,7 +733,7 @@ class _PosScreenState extends State<PosScreen> {
         // Stok server berkurang — segarkan badge stok di background
         // (tidak ditunggu agar struk langsung tampil).
         unawaited(_loadProducts());
-        await _showReceiptSheet(order);
+        await _showReceiptSheet(order, cartSnapshot: cartSnapshot);
       } else {
         _showSnack(
           orderProvider.error ??
@@ -774,7 +778,10 @@ class _PosScreenState extends State<PosScreen> {
 
   // ------------------------------------------------------------------ receipt
 
-  Future<void> _showReceiptSheet(Order order) async {
+  Future<void> _showReceiptSheet(
+    Order order, {
+    List<CartItem> cartSnapshot = const [],
+  }) async {
     final auth = context.read<AuthProvider>();
     final outletName = auth.currentOutlet?.name;
     final cashier = auth.user?.name ?? 'Kasir';
@@ -796,6 +803,21 @@ class _PosScreenState extends State<PosScreen> {
             )
             .toList() ??
         [];
+
+    // Tempel nama modifier ke item struk dari snapshot kasir
+    // (server belum mengekspos item modifier pada order detail).
+    final displayItems = items.map((e) {
+      final mods = cartSnapshot
+          .where(
+            (c) =>
+                c.displayName == e['name'] || c.product.name == e['name'],
+          )
+          .expand((c) => c.modifiers)
+          .map((m) => '+${m.name}')
+          .toList();
+      if (mods.isEmpty) return e;
+      return {...e, 'name': '${e['name']} (${mods.join(', ')})'};
+    }).toList();
 
     final paid = order.payments?.fold<double>(0, (s, p) => s + p.amount) ?? 0;
     final total = safeNum(order.totalAmount);
@@ -930,7 +952,7 @@ class _PosScreenState extends State<PosScreen> {
       date: DateTime.now(),
       cashier: cashier,
       outletName: outletName,
-      items: items,
+      items: displayItems,
       subtotal: safeNum(order.subtotal),
       discount: safeNum(order.discountAmount),
       tax: safeNum(order.taxAmount),
@@ -947,7 +969,7 @@ class _PosScreenState extends State<PosScreen> {
         date: DateTime.now(),
         cashier: cashier,
         outletName: outletName,
-        items: items,
+        items: displayItems,
         subtotal: safeNum(order.subtotal),
         discount: safeNum(order.discountAmount),
         tax: safeNum(order.taxAmount),
@@ -966,20 +988,27 @@ class _PosScreenState extends State<PosScreen> {
     } else if (result == 'pdf') {
       await _printer.shareReceiptPdf(pdfBytes, orderNumber: order.orderNumber);
     } else if (result == 'kitchen') {
-      final kitchenItems = items
+      final kitchenItems = displayItems
           .map(
             (e) => {
-              'name': e['name'],
+              'name': (e['name'] as String).split(' (').first,
               'qty': e['qty'],
-              'note':
-                  (order.items ?? [])
-                      .where(
-                        (oi) =>
-                            oi.productName == e['name'] &&
-                            (oi.note?.isNotEmpty == true),
-                      )
-                      .map((oi) => oi.note!)
-                      .join('; '),
+              'note': [
+                for (final n in (order.items ?? [])
+                    .where(
+                      (oi) =>
+                          oi.productName == e['name'] &&
+                          (oi.note?.isNotEmpty == true),
+                    )
+                    .map((oi) => oi.note!))
+                  n,
+                for (final n in cartSnapshot
+                    .where((c) => c.displayName == e['name'] ||
+                        c.product.name == e['name'])
+                    .expand((c) => c.modifiers)
+                    .map((m) => '+${m.name}'))
+                  n,
+              ].join('; '),
             },
           )
           .toList();
@@ -1661,8 +1690,23 @@ class _PosScreenState extends State<PosScreen> {
         onDiscountChanged: (idx, pct) => cart.updateDiscount(idx, pct),
         onRemove: () => cart.removeItem(i),
         onNoteChanged: (idx, note) => cart.setItemNote(idx, note),
+        onEditModifiers: () => _editCartModifiers(cart, i),
       ),
     );
+  }
+
+  /// Ubah modifier baris keranjang (dibuka ulang dari grup resmi produk).
+  Future<void> _editCartModifiers(CartProvider cart, int index) async {
+    if (index < 0 || index >= cart.items.length) return;
+    final item = cart.items[index];
+    final picked = await ModifierPickerSheet.show(
+      context,
+      item.product,
+      variant: item.variant,
+      initial: item.modifiers,
+    );
+    if (picked == null || !mounted) return;
+    cart.setItemModifiers(index, picked);
   }
 
   Widget _cartTotals(BuildContext context, CartProvider cart) {
