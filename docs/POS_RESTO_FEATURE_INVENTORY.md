@@ -16,7 +16,12 @@ Meja, Dapur KDS, Menu, Stok Alert, Sinkronisasi, Shift Kasir, Laporan Penjualan/
 ## ADAPT FOR RESTAURANT (berikutnya, bukan v3.00)
 Retur → "Void/Refund resto"; PO produk → PO bahan baku; Opname produk → opname bahan baku; `Reseller` → `VIP/Korporat`; copy kasbon/deposit → bahasa open-bill.
 
-## BLOCKED BY BACKEND (404/422, bukan selesai)
+## STATUS v3.01 — patch backend menutup sebagian besar BLOCKED
+Backend `posresto` dipatch (lihat `docs/BACKEND_MOBILE_COMPAT.md` di repo backend):
+open-bill + alias resto, `kitchen-status`, `/tables`, `/recipes`,
+`/attendances/history`, `/reports/purchases`, `order_types` resto default,
+raw-material `code`/`unit_id` opsional. Daftar di bawah adalah kondisi SEBELUM
+patch (server lama); Flutter + backend patch kini selaras.
 1. `POST /orders` + `payments:[]` + `kitchen_fire:true` → 422 (`payments min:1`, field tak dikenal).
 2. `items[].modifiers` format Flutter → 422 (`modifier_option_id` wajib). Mitigasi v3.00: kirim alias `modifier_option_id` (=`modifier_id`).
 3. `POST /orders/{id}/kitchen-status` → 404.

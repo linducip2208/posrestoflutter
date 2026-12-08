@@ -158,11 +158,26 @@ class ProductCard extends StatelessWidget {
       color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       alignment: Alignment.center,
       child: Icon(
-        Icons.inventory_2_outlined,
+        Icons.restaurant_outlined,
         color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
         size: 26,
       ),
     );
+  }
+
+  /// Ilustrasi kategori lokal (aset AI, bukan foto merchant): dipakai saat
+  /// URL gambar kosong/gagal. Dipilih dari nama kategori bila tersedia.
+  static String categoryIllustration(String? categoryName) {
+    final c = (categoryName ?? '').toLowerCase();
+    if (c.contains('minum') || c.contains('drink') || c.contains('kopi') ||
+        c.contains('teh') || c.contains('jus') || c.contains('juice')) {
+      return 'assets/ai/cat_drink.webp';
+    }
+    if (c.contains('dessert') || c.contains('kue') || c.contains('cake') ||
+        c.contains('roti') || c.contains('snack') || c.contains('pencuci')) {
+      return 'assets/ai/cat_dessert.webp';
+    }
+    return 'assets/ai/cat_food.webp';
   }
 }
 
